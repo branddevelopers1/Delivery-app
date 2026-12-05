@@ -25,6 +25,8 @@
   .err{color:var(--danger);font-size:13px;margin-top:6px}
   .ok{color:var(--ok);font-size:13px;margin-top:6px}
   table{width:100%;border-collapse:collapse;font-size:14px;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .tw{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:12px}
+  @media (max-width:700px){ th,td{padding:8px 6px} main{padding:12px} code.big{font-size:16px} .row input[type=text]{flex:1 1 140px} }
   th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
   th{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
   .tag{font-size:11px;font-weight:700;border-radius:4px;padding:1px 6px;background:#e8f0fe;color:var(--fast)}
@@ -32,6 +34,7 @@
 </head>
 <body>
 <header><span>🔑</span><h1>Admin</h1><span class="who" id="who"></span><a href="/">← Planner</a><a href="/help.html">Help</a><button id="logout">Sign out</button></header>
+<script src="/menu.js"></script>
 <main>
   <h2>Invite codes</h2>
   <div class="card" id="driverBox"></div>
@@ -46,7 +49,7 @@
   <div class="card"><div class="muted" style="margin-bottom:8px">Pictures for the buttons in Settings. Upload once; they stay when the site is updated. Without one, a plain icon is shown.</div><div id="iconBox"></div></div>
 
   <h2>Accounts</h2>
-  <table><thead><tr><th>Email</th><th>Type</th><th>Company</th><th>Joined</th><th></th></tr></thead><tbody id="users"></tbody></table>
+  <div class="tw"><table><thead><tr><th>Email</th><th>Type</th><th>Company</th><th>Joined</th><th></th></tr></thead><tbody id="users"></tbody></table></div>
 </main>
 <script>
 const $ = id => document.getElementById(id);
