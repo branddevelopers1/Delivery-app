@@ -116,7 +116,7 @@
 </head>
 <body>
 <header><span>🚚</span><h1 id="appTitle">Delivery Planner</h1><button id="who" class="who" hidden title="Settings"></button><button id="adminBtn" hidden>Admin</button><button id="dispBtn" hidden>Dispatch</button><button id="dashBtn" hidden>Dashboard</button><button id="helpBtn" hidden>Help</button><button id="histBtn" hidden>History</button><button id="logout" hidden>Sign out</button></header>
-<script src="/menu.js"></script>
+<script src="/menu.js?v=20261205b"></script>
 <div id="auth" class="overlay" hidden>
   <form id="authForm" class="authbox">
     <h2 id="authTitle">Sign in</h2>
@@ -201,8 +201,8 @@
   <div id="map"></div>
 </main>
 
-<script src="/history-common.js"></script>
-<script src="/scan-common.js"></script>
+<script src="/history-common.js?v=20261205b"></script>
+<script src="/scan-common.js?v=20261205b"></script>
 <script>
 // ---SOLVER-START
 const BIG = 1e9;
@@ -810,7 +810,15 @@ const scanner = ReceiptScan.create({
   onAdd: (p, c) => addStop({ ...p, customer:c.name, phone:c.phone }),
   remaining: () => MAX_STOPS - stops.length,
 });
-const onReceipt = files => scanner.readMany(files);
+const onReceipt = files => {
+  try{
+    if(!files.length) return;
+    $('scan').textContent = files.length>1 ? `Opening ${files.length} photos…` : 'Opening photo…';
+    // an out-of-date cached copy of the reader would lack readMany: still read the first photo, and say so
+    if(typeof scanner.readMany!=='function'){ scanner.read(files[0]); return; }
+    Promise.resolve(scanner.readMany(files)).catch(e => { $('scan').textContent = 'Could not read the photos: ' + e.message; });
+  }catch(e){ $('scan').textContent = 'Could not read the photos: ' + e.message; }
+};
 
 // ---------- Sign-in ----------
 let authMode = 'login';

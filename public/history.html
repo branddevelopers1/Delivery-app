@@ -32,14 +32,14 @@
   <a href="/help.html">Help</a>
   <button id="logout">Sign out</button>
 </header>
-<script src="/menu.js"></script>
+<script src="/menu.js?v=20261205b"></script>
 <main>
   <div id="list"></div>
   <div id="err" class="err"></div>
   <p id="empty" class="hint" hidden>No completed deliveries yet. Days appear here once you mark a delivery as done.</p>
   <button id="more" class="more" hidden>Load older days</button>
 </main>
-<script src="/history-common.js"></script>
+<script src="/history-common.js?v=20261205b"></script>
 <script>
 const $ = id => document.getElementById(id);
 let allRuns = [], nextBefore = null, shown = 0, driver = 'all';

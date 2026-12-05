@@ -47,7 +47,7 @@
   <a href="/?settings=1">Company settings</a>
   <button id="logout">Sign out</button>
 </header>
-<script src="/menu.js"></script>
+<script src="/menu.js?v=20261205b"></script>
 <main>
   <div id="keyErr" class="err"></div>
 
@@ -84,7 +84,7 @@
   <div id="done"></div>
 </main>
 
-<script src="/scan-common.js"></script>
+<script src="/scan-common.js?v=20261205b"></script>
 <script>
 const $ = id => document.getElementById(id);
 const h = (tag, attrs={}, ...kids) => {
@@ -202,7 +202,10 @@ function fillFromReceipt(place, contact){
   $('scan').innerHTML = '';
 }
 $('upl').onclick = () => $('fileUp').click();
-$('fileUp').addEventListener('change', e => { const fs = [...e.target.files]; e.target.value = ''; if(scanner) scanner.readMany(fs); });
+$('fileUp').addEventListener('change', e => { const fs = [...e.target.files]; e.target.value = ''; if(!scanner || !fs.length) return;
+  $('scan').textContent = fs.length>1 ? `Opening ${fs.length} photos…` : 'Opening photo…';
+  try{ Promise.resolve(typeof scanner.readMany==='function' ? scanner.readMany(fs) : scanner.read(fs[0])).catch(er => { $('scan').textContent = 'Could not read the photos: ' + er.message; }); }
+  catch(er){ $('scan').textContent = 'Could not read the photos: ' + er.message; } });
 $('logout').onclick = async () => { try{ await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin'}); }catch(e){} location.replace('/'); };
 
 // ---------- address search (Google Places) ----------

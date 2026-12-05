@@ -82,13 +82,26 @@ function extractContact(text){
       return tessPromise;
     }
     // Photo -> canvas at a size the reader likes (long edge about 1800 px: small photos are enlarged, huge ones shrunk).
+    function withTimeout(p, ms, msg) {
+      return new Promise(function (res, rej) { var t = setTimeout(function () { rej(new Error(msg)); }, ms); p.then(function (v) { clearTimeout(t); res(v); }, function (e) { clearTimeout(t); rej(e); }); });
+    }
+    // Decode the photo. createImageBitmap is quick, but some phones are slow or refuse a format, so fall back to a plain <img>.
+    async function decode(file) {
+      try { var bmp = await withTimeout(createImageBitmap(file), 8000, 'decode timeout'); return { src: bmp, w: bmp.width, h: bmp.height }; }
+      catch (e1) {
+        var url = URL.createObjectURL(file);
+        try {
+          var img = await withTimeout(new Promise(function (res, rej) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = function () { rej(new Error('This photo could not be opened. Try a JPEG or PNG, or take the photo again.')); }; im.src = url; }), 20000, 'This photo took too long to open. Try a smaller photo.');
+          return { src: img, w: img.naturalWidth, h: img.naturalHeight };
+        } finally { URL.revokeObjectURL(url); }
+      }
+    }
     async function shrink(file) {
-      var bmp = await createImageBitmap(file);
-      var sc = 1800 / Math.max(bmp.width, bmp.height);
-      sc = Math.min(sc, 2.5);
+      var d = await decode(file);
+      var sc = Math.min(1800 / Math.max(d.w, d.h), 2.5);
       var c = document.createElement('canvas');
-      c.width = Math.round(bmp.width * sc); c.height = Math.round(bmp.height * sc);
-      c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+      c.width = Math.max(1, Math.round(d.w * sc)); c.height = Math.max(1, Math.round(d.h * sc));
+      c.getContext('2d').drawImage(d.src, 0, 0, c.width, c.height);
       return c;
     }
     // Grayscale and stretch the contrast so faded print stands out. mode 'flat' also evens out shadows and glare
@@ -173,8 +186,10 @@ function extractContact(text){
     }
     // Photo -> text (two passes at most). `status` is an element that shows progress.
     async function recognize(file, status) {
-      var T = await loadTesseract();
-      var img = await shrink(file), text = '', pass = 0;
+      status.textContent = 'Opening photo…';
+      var img = await shrink(file);
+      status.textContent = 'Starting the text reader (the first time takes a little longer)…';
+      var T = await loadTesseract(), text = '', pass = 0;
       var tries = [['clean', 'Reading receipt…'], ['flat', 'Trying again with the photo evened out…']];
       for (; pass < tries.length; pass++) {
         status.textContent = tries[pass][1];
