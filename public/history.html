@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Delivery history</title>
+<style>
+  :root{ --bg:#f6f7f9; --card:#fff; --ink:#1c2230; --muted:#6a7385; --line:#e3e6ec; --fast:#1a73e8; }
+  *{box-sizing:border-box}
+  body{margin:0;font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+  header{padding:12px 16px;background:var(--card);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  header h1{font-size:17px;margin:0;flex:1}
+  header a,header button{font:inherit;font-size:13px;color:var(--fast);text-decoration:none;border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 10px;cursor:pointer}
+  header .who{color:var(--muted);font-size:13px}
+  header select{font:inherit;font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:#fff}
+  main{max-width:720px;margin:0 auto;padding:14px 14px 40px}
+  .month{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:22px 0 4px}
+  .month:first-child{margin-top:4px}
+  .month h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0}
+  .month .tot{color:var(--muted);font-size:13px}
+  .hint{color:var(--muted);font-size:14px}
+  .err{color:#d93025;font-size:14px;margin:10px 0}
+  button.more{display:block;margin:18px auto 0;font:inherit;padding:10px 18px;border-radius:8px;border:1px solid var(--line);background:#fff;cursor:pointer}
+</style>
+</head>
+<body>
+<header>
+  <h1>Delivery history</h1>
+  <span class="who" id="who"></span>
+  <select id="driverSel" hidden aria-label="Driver"></select>
+  <a href="/" id="back">← Planner</a>
+  <a href="/help.html">Help</a>
+  <button id="logout">Sign out</button>
+</header>
+<main>
+  <div id="list"></div>
+  <div id="err" class="err"></div>
+  <p id="empty" class="hint" hidden>No completed deliveries yet. Days appear here once you mark a delivery as done.</p>
+  <button id="more" class="more" hidden>Load older days</button>
+</main>
+<script src="/history-common.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+let allRuns = [], nextBefore = null, shown = 0, driver = 'all';
+
+async function api(method, path){
+  const r = await fetch(path, { method, credentials:'same-origin' });
+  if(r.status === 401){ location.replace('/'); throw new Error('Not signed in.'); }
+  let j = null; try{ j = await r.json(); }catch(e){}
+  if(!r.ok) throw new Error((j && j.error) || ('Request failed ('+r.status+')'));
+  return j;
+}
+
+function render(){
+  let days = HistoryUI.groupByDay(allRuns);
+  if(nextBefore !== null) days = days.slice(0, -1);   // the oldest loaded day may still be missing runs, so hold it back until it is complete
+  const list = $('list'); list.innerHTML = '';
+  $('empty').hidden = days.length > 0 || nextBefore !== null;
+  shown = days.length;
+  let month = null, monthDays = [], header = null;
+  const flush = () => {
+    if(!header) return;
+    const t = HistoryUI.monthTotals(monthDays);
+    header.querySelector('.tot').textContent = `${t.deliveries} deliveries · ${HistoryUI.fmtKm(t.meters)}`;
+  };
+  for(const day of days){
+    const mk = day.key.slice(0,7);
+    if(mk !== month){
+      flush(); month = mk; monthDays = [];
+      const d = HistoryUI.keyToDate(day.key);
+      header = document.createElement('div'); header.className = 'month';
+      const h2 = document.createElement('h2'); h2.textContent = d.toLocaleDateString([], {month:'long', year:'numeric'});
+      const tot = document.createElement('span'); tot.className = 'tot';
+      header.append(h2, tot); list.append(header);
+    }
+    monthDays.push(day);
+    list.append(HistoryUI.renderDayCard(day));
+  }
+  flush();
+  $('more').hidden = nextBefore === null;
+}
+
+async function load(){
+  $('err').textContent = ''; $('more').disabled = true;
+  try{
+    const want = shown + 5;                       // each click adds about five more complete days
+    for(let guard = 0; guard < 12; guard++){
+      const q = (nextBefore ? `&before=${nextBefore}` : '') + (driver !== 'all' ? `&driver=${driver}` : '');
+      const data = await api('GET', '/api/runs?limit=60' + q);
+      allRuns = allRuns.concat(data.runs); nextBefore = data.nextBefore;
+      const complete = HistoryUI.groupByDay(allRuns).length - (nextBefore !== null ? 1 : 0);
+      if(nextBefore === null || complete >= want) break;
+    }
+    render();
+  }catch(e){ $('err').textContent = e.message; }
+  finally{ $('more').disabled = false; }
+}
+
+$('more').onclick = load;
+$('driverSel').onchange = () => { driver = $('driverSel').value; allRuns = []; nextBefore = null; shown = 0; load(); };
+$('logout').onclick = async () => { try{ await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin'}); }catch(e){} location.replace('/'); };
+(async () => {
+  try{
+    const me = await api('GET','/api/me'); $('who').textContent = me.email;
+    if(me.role === 'dispatcher'){            // dispatch can look at the whole team or one driver
+      $('back').textContent = '← Dispatch'; $('back').href = '/dispatch.html';
+      const ov = await api('GET','/api/dispatch/overview');
+      const sel = $('driverSel'); sel.hidden = false;
+      sel.append(new Option('All drivers','all'));
+      ov.drivers.forEach(d => sel.append(new Option(d.email, String(d.id))));
+    }
+  }catch(e){ return; }
+  load();
+})();
+</script>
+</body>
+</html>

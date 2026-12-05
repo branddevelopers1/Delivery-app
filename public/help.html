@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Help</title>
+<style>
+  :root{ --bg:#f6f7f9; --card:#fff; --ink:#1c2230; --muted:#6a7385; --line:#e3e6ec; --fast:#1a73e8; --ok:#188038; }
+  *{box-sizing:border-box}
+  body{margin:0;font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+  header{padding:12px 16px;background:var(--card);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;flex-wrap:wrap;position:sticky;top:0;z-index:5}
+  header h1{font-size:17px;margin:0;flex:1}
+  header a{font-size:13px;color:var(--fast);text-decoration:none;border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 10px}
+  main{max-width:760px;margin:0 auto;padding:14px 14px 60px}
+  nav.toc{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 16px}
+  nav.toc a{font-size:13px;color:var(--ink);text-decoration:none;background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 12px}
+  nav.toc a.mine{border-color:var(--ok);color:var(--ok);font-weight:600}
+  section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 16px 14px;margin:0 0 14px;scroll-margin-top:64px}
+  section.mine{border-color:var(--ok)}
+  h2{font-size:18px;margin:14px 0 6px} h3{font-size:15px;margin:16px 0 4px}
+  .badge{font-size:11px;font-weight:700;color:#fff;background:var(--ok);border-radius:999px;padding:2px 8px;margin-left:6px;vertical-align:middle}
+  ol,ul{padding-left:20px;margin:6px 0} li{margin:4px 0}
+  table{border-collapse:collapse;width:100%;font-size:14px;margin:8px 0} th,td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top} th{background:#f0f2f6}
+  .tip{background:#e8f0fe;border-radius:10px;padding:9px 12px;margin:10px 0;font-size:14px}
+  code{background:#f0f2f6;border-radius:5px;padding:1px 5px;font-size:13px}
+  .muted{color:var(--muted)}
+</style>
+</head>
+<body>
+<header><h1>How to use Delivery Planner</h1><a href="/" id="back">Open the app</a></header>
+<main>
+  <nav class="toc" id="toc">
+    <a href="#start">Getting started</a><a href="#driver" data-role="driver">Drivers</a><a href="#dispatch" data-role="dispatcher">Dispatch</a>
+    <a href="#routing">Route logic</a><a href="#customers">Customers</a><a href="#texting">Texting app</a><a href="#admin" data-role="admin">Admin</a><a href="#trouble">Troubleshooting</a>
+  </nav>
+
+  <section id="start">
+    <h2>Getting started</h2>
+    <p>Everyone uses the same website on a phone or computer. You need an account and the right invite code.</p>
+    <ol>
+      <li>Ask your company for your invite code. Drivers and dispatchers use different codes, so get the right one.</li>
+      <li>Open the site and tap <b>Create an account</b>.</li>
+      <li>Enter your email, a password and the invite code.</li>
+      <li>Choose <b>I'm a driver</b> or <b>I'm a dispatcher</b> to match your code.</li>
+      <li>Tap <b>Create account</b>. Your Settings page opens the first time.</li>
+    </ol>
+    <p>Next time, tap <b>Sign in</b> with the same email and password.</p>
+    <div class="tip"><b>On a phone:</b> add the site to your home screen (Share, then Add to Home Screen) so it opens like an app.</div>
+  </section>
+
+  <section id="driver" data-role="driver">
+    <h2>For drivers</h2>
+    <p>Drivers receive deliveries from dispatch. You can't add deliveries yourself, so there is no address entry or receipt upload on a driver account.</p>
+    <h3>One-time setup</h3>
+    <ol>
+      <li>Sign in and tap your <b>email</b> at the top to open Settings.</li>
+      <li>Check the <b>Company name</b> and <b>Pickup location</b>. If you work for a company, dispatch sets these and you can't change them.</li>
+      <li>Under <b>Finish (home)</b>, enter your home address if you sometimes go home after your last run. Choose when to finish at home: automatically (after 9 pm you finish at home, otherwise back at the pickup location), always at the store, or always at home.</li>
+      <li>Under <b>Text customers with</b>, pick Messages, WhatsApp or TextNow.</li>
+    </ol>
+    <h3>Join your company</h3>
+    <p>When dispatch adds you by email, an invitation appears when you sign in. Tap <b>Accept</b> to get deliveries from them, or <b>Decline</b> if it isn't for you. <b>Leave this company</b> is in Settings if you change jobs.</p>
+    <h3>A normal run</h3>
+    <ol>
+      <li><b>Get deliveries.</b> Deliveries dispatch assigns to you appear in your list by themselves (it refreshes about every 30 seconds). Deliveries in the pool are open to anyone: tap <b>Take</b> to claim one.</li>
+      <li><b>Find the best route.</b> Tap <b>Find best route</b>. The app picks the stop order with the least driving time, starting and finishing where your settings say (see How the route is chosen below).</li>
+      <li><b>Change the order if you need to.</b> Before you start, each stop has ▲ ▼ arrows. Use them to do a stop earlier or later, for example a customer who is in a hurry. The app recalculates the time and distance right away, and <b>Back to the fastest order</b> undoes your changes. Once you tap <b>Start route</b> the order is locked.</li>
+      <li><b>See how far you are.</b> Turn on <b>My location</b> in Settings, or tap <b>Show how far I am from this stop</b> on the next-stop card. Your phone will ask permission once. While a route is running and the app is open on screen, you see the driving time and distance from where you are right now to the next stop, and the arrival time in your texts updates too. Your location stays on your phone for this: dispatch and customers do not see it. It stops when you finish the route or switch it off.</li>
+      <li><b>Start the route.</b> Tap <b>Start route</b> on the option you want. The stops appear in order with navigation links.</li>
+      <li><b>Text the customer.</b> Tap <b>Text</b> on a stop, or <b>on my way</b> on the next one. The message includes your estimated arrival time and a private link the customer can open.</li>
+      <li><b>Mark each stop done.</b> Tap <b>Done</b> after each delivery. It leaves your list and goes into History, and the customer sees Delivered.</li>
+      <li><b>Finish.</b> Tap <b>Finish</b> at the end of the run so the route moves to History and your list is clean for the next run.</li>
+    </ol>
+    <p>If dispatch reassigns or cancels a delivery while you're driving, it disappears from your list.</p>
+    <h3>History and dashboard</h3>
+    <ul>
+      <li><b>History</b> shows your completed days, newest first. Tap <b>Load older days</b> to go further back.</li>
+      <li><b>Dashboard</b> shows your next stop and ETA, deliveries done and left today, on-time rate, distance and busiest hours. Switch between <b>Today</b> and <b>Last 7 days</b>.</li>
+    </ul>
+  </section>
+
+  <section id="dispatch" data-role="dispatcher">
+    <h2>For dispatch</h2>
+    <p>Dispatch creates deliveries and gives them to drivers. Create your account with the <b>dispatch</b> invite code and choose <b>I'm a dispatcher</b>.</p>
+    <h3>One-time setup</h3>
+    <ol>
+      <li>After you create your account, Settings opens. Enter your <b>Company name</b> and <b>Pickup location</b> (the store address). Every driver on your team uses these and can't change them.</li>
+      <li>Open the <b>Dispatch</b> page (the <b>Dispatch</b> button in the header).</li>
+      <li>Under <b>Team</b>, type a driver's email and tap <b>Add driver</b>. The driver must already have an account. They see an invitation when they sign in and tap <b>Accept</b>. Until then you see "Waiting for (email) to accept" and can <b>Cancel</b> it.</li>
+    </ol>
+    <p>Change the company name or pickup location later from <b>Company settings</b>. <b>Remove</b> next to a driver takes them off your team; their undelivered deliveries go back to the pool.</p>
+    <h3>Creating a delivery</h3>
+    <p>In the <b>New delivery</b> card, use either method:</p>
+    <ul>
+      <li><b>Type the address.</b> Start typing in the address box and choose the match from the list.</li>
+      <li><b>Upload a receipt.</b> Tap <b>Upload receipt</b> and choose a photo of the receipt. The app reads the address, customer name and phone number and shows the address matches. Check them, fix any misreads, then tap the correct match. Nothing is saved until you confirm.</li>
+    </ul>
+    <p>Then add the <b>customer name</b> and <b>phone</b> (the driver texts this number), choose who it is <b>assigned to</b>, and tap <b>Add delivery</b>.</p>
+    <ul>
+      <li><b>Assign to a driver</b> and it appears in that driver's list.</li>
+      <li><b>Leave it unassigned (pool)</b> and any driver on your team can tap <b>Take</b> to claim it.</li>
+    </ul>
+    <h3>Managing deliveries</h3>
+    <ul>
+      <li><b>Open deliveries</b> lists everything not yet delivered. Change the driver in the dropdown to reassign it, or choose <b>Unassigned (pool)</b> to pull it back. The customer's link keeps working after a reassignment.</li>
+      <li><b>Cancel</b> removes a delivery that hasn't been delivered yet. It disappears from the driver's list and the customer's page shows it as cancelled.</li>
+      <li><b>Team</b> shows each driver, whether they are on a route, how many stops are delivered and who is next.</li>
+      <li><b>Delivered in the last 24 hours</b> lists what has just been completed.</li>
+    </ul>
+    <p class="muted">The page refreshes itself every 15 seconds.</p>
+    <h3>Dashboard and history</h3>
+    <ul>
+      <li><b>Dashboard</b> shows deliveries waiting (and how long the oldest has waited), assigned, on route and delivered today, plus on-time rate, average delivery time, cancellations, each driver's day, deliveries per day and busiest hours. Switch between <b>Today</b> and <b>Last 7 days</b>.</li>
+      <li><b>History</b> shows completed days. Use the driver menu at the top to see one driver or all of them.</li>
+    </ul>
+  </section>
+
+  <section id="routing">
+    <h2>How the route is chosen</h2>
+    <p>The app shows one route: the order of stops with the <b>least total driving time</b>. Here is how it gets there.</p>
+    <ol>
+      <li><b>Real drive times.</b> Google Maps gives the drive time between every pair of points (your start, each stop, and your finish), using current traffic.</li>
+      <li><b>Every order is compared.</b> The app searches for the stop order with the smallest total time. With up to 15 stops it checks every possibility, so the answer is the true best. With 16 to 23 stops that is too many to check, so it uses a fast method (nearest-neighbour starts, plus repeated improvements: reversing stretches and moving stops around, and many random restarts) that is very close to the best but not guaranteed.</li>
+      <li><b>Start and finish.</b> The route starts at your store (depot). It ends back at the store, or at your home on late runs (9 pm to 4 am) or when you chose Home in Settings.</li>
+      <li><b>Road path.</b> Google then draws the actual roads for the chosen order and gives the total time and distance you see on the Best route card.</li>
+    </ol>
+    <h3>How arrival times are worked out</h3>
+    <ul>
+      <li><b>Time to get going.</b> A few minutes (5 by default) are added after you tap Start route, for getting in the car and leaving.</li>
+      <li><b>Time at each drop-off.</b> Every stop adds a few minutes (3 by default) for getting out, handing over, confirming and getting back in. Later stops include the drop-offs before them.</li>
+      <li><b>Live updates.</b> With <b>My location</b> on, the time to your next stop is re-checked from where you are, and the customer's page updates with it. Only the number of minutes is shared, never your position. Without it, times refresh each time you tap Delivered.</li>
+      <li><b>A window, not a minute.</b> Customers and texts get a window (10 minutes wide for the next stop, 15 for later ones, starting on a 5-minute mark), so nobody is promised an exact minute.</li>
+    </ul>
+    <p class="hint">The admin can change the two allowances on the Admin page.</p>
+    <p class="hint">Times use traffic at the moment you tap the button. Arrival times update as you work through the stops. The app does not know about delivery time windows or stop priorities; it only minimizes driving time.</p>
+  </section>
+
+  <section id="customers">
+    <h2>For customers</h2>
+    <p>Customers don't need an account or an app. When the driver texts them, the message includes a private link. Opening it shows the delivery status, an expected arrival window (for example, between 9:40 and 9:50 PM) and how many stops are ahead, with your first name only. The page moves through Preparing, Next, On the way and Delivered, and shows a notice if the delivery is cancelled. Each link is private to that delivery and stops working after a while.</p>
+  </section>
+
+  <section id="texting">
+    <h2>Choosing a texting app</h2>
+    <p>In Settings, under <b>Text customers with</b>, pick the app you use. Each account saves its own choice.</p>
+    <table>
+      <tr><th>App</th><th>What happens when you tap Text</th></tr>
+      <tr><td>Messages</td><td>Your phone's Messages app opens with the customer's number and the message filled in. Tap Send.</td></tr>
+      <tr><td>WhatsApp</td><td>A WhatsApp chat opens with the number and message filled in. Tap Send. The customer needs WhatsApp on that number.</td></tr>
+      <tr><td>TextNow</td><td>The message is copied and TextNow opens. A notice at the bottom shows the customer's number: open that chat in TextNow, paste the message and send. TextNow can't fill in the message itself.</td></tr>
+    </table>
+  </section>
+
+  <section id="admin" data-role="admin">
+    <h2>For the admin</h2>
+    <p>The first account created on the site is the admin account. Only it sees the <b>Admin</b> button. The admin can also add deliveries.</p>
+    <ol>
+      <li><b>Invite codes.</b> Under <b>Invite codes</b>, set one code for drivers and a different one for dispatch, and share each with the right people. Changing a code only affects new sign-ups, not existing accounts. Keep the codes private.</li>
+      <li><b>Accounts.</b> The <b>Accounts</b> list shows everyone with their role, company and join date.</li>
+      <li><b>Delete an account.</b> Tap <b>Delete</b> next to an account and confirm. Its routes, history and saved list are removed for good, any deliveries still assigned to it go back to the pool, and the email can be used to sign up again. If it was the last person in a company, that company and its deliveries are deleted too. The admin account can't be deleted.</li>
+      <li><b>Texting app pictures.</b> Under <b>Texting app pictures</b>, tap <b>Choose picture</b> for Messages, WhatsApp and TextNow to set the image on each button in Settings. Upload each once; they stay when the site is updated.</li>
+    </ol>
+  </section>
+
+  <section id="trouble">
+    <h2>Troubleshooting</h2>
+    <table>
+      <tr><th>Problem</th><th>What to do</th></tr>
+      <tr><td>Invite code isn't accepted</td><td>Check you're using the right code for your role (driver or dispatch) and that you chose the matching account type. Ask your admin for the current code.</td></tr>
+      <tr><td>A page looks out of date or a button is missing</td><td>Refresh the page. If it still looks old, close the tab and reopen the site.</td></tr>
+      <tr><td>I'm a driver and can't add a delivery</td><td>That's by design. Dispatch adds deliveries and assigns them to you.</td></tr>
+      <tr><td>My list is empty</td><td>Make sure you accepted the invitation from your dispatcher, then wait up to 30 seconds. Ask dispatch to assign you something, or check the pool for deliveries to <b>Take</b>.</td></tr>
+      <tr><td>I finished a delivery but it's still in my list</td><td>Tap <b>Done</b> on that stop. At the end of the run, tap <b>Finish</b>.</td></tr>
+      <tr><td>The receipt upload found the wrong address or none</td><td>Retake the photo closer and in good light, or fix the text in the box and tap <b>Find</b>.</td></tr>
+      <tr><td>The Text button opens the wrong app</td><td>Open Settings (tap your email) and change <b>Text customers with</b>.</td></tr>
+      <tr><td>TextNow doesn't fill in my message</td><td>That's expected. Paste it into the chat. The message is copied when you tap Text.</td></tr>
+      <tr><td>A customer says their link doesn't open</td><td>Links stop working after a while. Text them again from the stop.</td></tr>
+      <tr><td>Dashboard numbers look low</td><td>Numbers count completed deliveries only, and the on-time rate needs drivers to start routes and tap <b>Done</b> on each stop.</td></tr>
+    </table>
+  </section>
+</main>
+<script>
+// If you're signed in, highlight the sections written for your role.
+(async()=>{
+  try{
+    const r = await fetch('/api/me',{credentials:'same-origin'}); if(!r.ok) return; const me = await r.json();
+    const mine = new Set([me.role]); if(me.isAdmin) mine.add('admin');
+    if(me.role==='dispatcher') document.getElementById('back').href='/dispatch.html';
+    document.querySelectorAll('[data-role]').forEach(el=>{
+      if(!mine.has(el.dataset.role)) return;
+      if(el.tagName==='A') el.classList.add('mine'); else { el.classList.add('mine'); const h=el.querySelector('h2'); if(h){ const b=document.createElement('span'); b.className='badge'; b.textContent='For you'; h.append(b); } }
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

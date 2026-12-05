@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Delivery Planner</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#fff; --ink:#1c2230; --muted:#6a7385; --line:#e3e6ec;
+    --fast:#1a73e8; --short:#e8710a; --danger:#d93025; --ok:#188038;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+  header{padding:12px 18px;background:var(--card);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+  header h1{font-size:17px;margin:0}
+  main{display:grid;grid-template-columns:400px 1fr;height:calc(100% - 50px)}
+  #panel{overflow:auto;padding:14px;border-right:1px solid var(--line);background:var(--card)}
+  #map{min-height:300px;background:#dfe3ea}
+  h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:18px 0 6px}
+  h2:first-child{margin-top:0}
+  input[type=text],input[type=password]{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font:inherit}
+  button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:#fff;padding:8px 12px}
+  button.primary{background:var(--fast);border-color:var(--fast);color:#fff;font-weight:600;width:100%;padding:11px;margin-top:14px}
+  button:disabled{opacity:.5;cursor:default}
+  select{width:100%;margin-top:8px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff}
+  .row{display:flex;gap:8px}
+  .hint{color:var(--muted);font-size:13px;margin:6px 0 0}
+  .err{color:var(--danger);font-size:13px;margin-top:8px;white-space:pre-wrap}
+  ol#stops{list-style:none;padding:0;margin:8px 0 0}
+  ol#stops li,.depot{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;background:#fafbfc}
+  .depot{margin-top:8px}
+  li .t,.depot .t{flex:1;min-width:0}
+  li .t b,.depot .t b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  li .t span,.depot .t span{display:block;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .x{border:none;background:none;color:var(--muted);font-size:18px;padding:0 6px}
+  .badge{width:24px;height:24px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:600;flex:none}
+  .cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px} .cards.one{grid-template-columns:1fr}
+  .card{border:2px solid var(--line);border-radius:10px;padding:10px;cursor:pointer;background:#fff}
+  .card.active.fast{border-color:var(--fast)} .card.active.short{border-color:var(--short)}
+  .card .k{font-size:12px;font-weight:700;text-transform:uppercase}
+  .card.fast .k{color:var(--fast)} .card.short .k{color:var(--short)}
+  .card .big{font-size:20px;font-weight:700;margin-top:2px}
+  .card .sub{color:var(--muted);font-size:13px}
+  .same{background:#e6f4ea;color:var(--ok);padding:8px 10px;border-radius:8px;font-size:13px;margin-top:8px}
+  .legs{margin:10px 0 0;padding:0;list-style:none}
+  .legs li{display:flex;gap:8px;padding:7px 0;border-bottom:1px dashed var(--line);align-items:center}
+  .legs .m{margin-left:auto;color:var(--muted);font-size:13px;white-space:nowrap}
+  a.open{display:inline-block;margin-top:10px;color:var(--fast);font-weight:600;text-decoration:none}
+  gmp-place-autocomplete{width:100%}
+  .mini{display:flex;gap:6px;margin-top:5px}
+  .mini input{padding:5px 7px;font-size:13px;min-width:0}
+  a.sms{flex:none;font-size:13px;font-weight:600;color:#fff;background:var(--ok);padding:5px 9px;border-radius:7px;text-decoration:none}
+  .eta{color:var(--muted);font-size:12px}
+  .run{border:2px solid var(--ok);border-radius:10px;padding:12px;margin-top:10px;background:#f3faf5}
+  .run b{font-size:17px;display:block}
+  .run button,.run a.sms,.run a.call,.run a.open{display:block;width:100%;text-align:center;margin-top:8px}
+  a.sms.big{font-size:16px;padding:12px}
+  a.call{flex:none;font-size:13px;font-weight:600;color:#fff;background:var(--fast);padding:5px 9px;border-radius:7px;text-decoration:none}
+  .run a.call{display:block;width:100%;text-align:center;margin-top:8px}
+  label.chk{display:flex;gap:8px;align-items:center;font-size:14px}
+  .live{margin-top:6px;font-size:14px;font-weight:600;color:var(--ok)} .live.off{color:var(--muted);font-weight:400}
+  .mv{display:flex;flex-direction:column;gap:3px;flex:none}
+  .mv button{padding:1px 8px;font-size:12px;line-height:1.2;margin:0}
+  .mv button:disabled{opacity:.3}
+  a.call.big{font-size:16px;padding:12px}
+  .run a.open{margin-top:8px}
+  textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;min-height:70px}
+  #scan{margin-top:8px}
+  #toast{position:fixed;left:12px;right:12px;bottom:14px;z-index:50;background:#1c2230;color:#fff;border-radius:12px;padding:12px 14px;font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.3)}
+  #toast[hidden]{display:none}
+  #msgApps{display:flex;gap:8px}
+  #msgApps button{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;font-size:13px;border:2px solid var(--line);background:#fff;border-radius:10px;cursor:pointer}
+  #msgApps button.on{border-color:var(--ok);background:#f0fbf4;font-weight:600}
+  #msgApps .mi{font-size:26px;line-height:1;height:32px;display:flex;align-items:center}
+  #msgApps .mi b{font-weight:400}
+  #msgApps .mi img{width:32px;height:32px;object-fit:contain}
+  .scanbox{border:1px dashed var(--line);border-radius:10px;padding:10px;background:#fafbfc}
+  .scanbox .row{margin-top:6px}
+  .opt{display:block;width:100%;text-align:left;margin-top:6px;padding:8px 10px}
+  .opt b{display:block} .opt span{display:block;color:var(--muted);font-size:12px}
+  .scanbox pre{white-space:pre-wrap;font-size:12px;color:var(--muted)}
+  header .sp{flex:1}
+  header .who{color:var(--ink);font-size:13px;margin-left:auto;max-width:42vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;background:none;text-decoration:underline;padding:6px 4px}
+  header .who[hidden]{display:none}
+  .setcard{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;width:min(480px,100%);max-height:100%;overflow:auto}
+  .sethead{display:flex;align-items:center;justify-content:space-between}
+  .sethead h3{margin:0}
+  .setup a{color:var(--fast)}
+  body.dispatcher main,body.dispatcher .driver-only{display:none}
+  body.dispatchonly .adder{display:none}
+  .box{border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 12px;margin:10px 0}
+  .box b{display:block}
+  .box .row{margin-top:8px;align-items:center}
+  .box .small{font-size:12px;color:var(--muted)}
+  .tag{font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#fff;background:var(--fast);border-radius:4px;padding:1px 5px;margin-left:6px;vertical-align:middle}
+  .welcome{background:#eef4ff;border:1px solid #cfe0ff;border-radius:8px;padding:9px 11px;font-size:14px;margin:10px 0 0}
+  .depot .co{font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--fast)}
+  input[type=text]{margin:0}
+  header button{padding:5px 10px;font-size:13px}
+  .overlay{position:fixed;inset:0;background:rgba(246,247,249,.97);display:grid;place-items:center;z-index:50;padding:16px}
+  .overlay[hidden]{display:none}
+  .authbox{width:100%;max-width:340px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px;display:grid;gap:10px}
+  .authbox h2{margin:0}
+  .authbox a{color:var(--fast)}
+  .hist{margin-top:10px}
+  .hist .item{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:6px;cursor:pointer;background:#fafbfc}
+  .hist .item b{display:block}
+  .hist .detail{margin:6px 0 0;padding-left:16px;font-size:13px;color:var(--muted)}
+  .hist .detail .done{color:var(--ok)}
+  @media (max-width:800px){
+    main{grid-template-columns:1fr;grid-template-rows:auto 45vh;height:auto}
+    #panel{border-right:none}
+  }
+</style>
+</head>
+<body>
+<header><span>🚚</span><h1 id="appTitle">Delivery Planner</h1><button id="who" class="who" hidden title="Settings"></button><button id="adminBtn" hidden>Admin</button><button id="dispBtn" hidden>Dispatch</button><button id="dashBtn" hidden>Dashboard</button><button id="helpBtn" hidden>Help</button><button id="histBtn" hidden>History</button><button id="logout" hidden>Sign out</button></header>
+<div id="auth" class="overlay" hidden>
+  <form id="authForm" class="authbox">
+    <h2 id="authTitle">Sign in</h2>
+    <input id="aEmail" type="email" placeholder="Email" autocomplete="username" required>
+    <input id="aPass" type="password" placeholder="Password (8+ characters)" autocomplete="current-password" required>
+    <input id="aInvite" type="text" placeholder="Invite code (driver or dispatch code)" hidden>
+    <select id="aRole" hidden aria-label="Account type"><option value="driver">I'm a driver</option><option value="dispatcher">I'm a dispatcher (assign deliveries to drivers)</option></select>
+    <button class="primary" type="submit" id="aSubmit" style="margin-top:4px">Sign in</button>
+    <div id="aErr" class="err"></div>
+    <p class="hint"><a href="#" id="aToggle">Create an account</a> · <a href="/help.html">How does this work?</a></p>
+  </form>
+</div>
+<div id="settings" class="overlay" hidden>
+  <div class="setcard">
+    <div class="sethead"><h3>Settings</h3><button id="setClose" aria-label="Close">Done</button></div>
+    <p class="hint" id="setWho"></p>
+    <p class="welcome" id="setWelcome" hidden>Welcome! Set up your company and pickup location to get started. You can change these any time from your email at the top.</p>
+    <p class="hint" id="managedNote" hidden>Your company name and pickup location are set by your dispatcher.</p>
+    <div id="coBlock"><h2>Company name</h2>
+    <input type="text" id="companyName" maxlength="100" placeholder="Your company name" autocomplete="organization">
+    <h2>Pickup location</h2>
+    <div id="depotAC"></div></div>
+    <div id="depotBox"></div>
+
+    <h2>Text customers with</h2>
+    <div id="msgApps" role="radiogroup" aria-label="Default texting app">
+      <button type="button" role="radio" data-app="sms"><span class="mi"><img src="/icons/messages.png" alt="" hidden onload="this.hidden=false;this.nextElementSibling.hidden=true" onerror="this.remove()"><b>💬</b></span>Messages</button>
+      <button type="button" role="radio" data-app="whatsapp"><span class="mi"><img src="/icons/whatsapp.png" alt="" hidden onload="this.hidden=false;this.nextElementSibling.hidden=true" onerror="this.remove()"><b>🟢</b></span>WhatsApp</button>
+      <button type="button" role="radio" data-app="textnow"><span class="mi"><img src="/icons/textnow.png" alt="" hidden onload="this.hidden=false;this.nextElementSibling.hidden=true" onerror="this.remove()"><b>📲</b></span>TextNow</button>
+    </div>
+    <p class="hint" id="msgHint"></p>
+
+    <div class="driver-only">
+    <h2>My location</h2>
+    <label class="chk"><input type="checkbox" id="geoOn"> Show how far I am from the next stop</label>
+    <p class="hint" id="geoHint">Uses this phone's location while the app is open on your screen. It stays on your phone for this feature; dispatch and customers do not see it. You can switch it off any time.</p>
+    </div>
+
+    <div class="driver-only">
+    <h2>Finish (home)</h2>
+    <div id="homeAC"></div>
+    <div id="homeBox"></div>
+    <select id="finishMode" aria-label="Where the route ends">
+      <option value="auto">Finish: automatic</option>
+      <option value="store">Finish: back at the pickup location</option>
+      <option value="home">Finish: at home</option>
+    </select>
+    <p class="hint" id="finishHint"></p>
+    </div>
+    <button id="leaveCo" hidden style="margin-top:14px">Leave this company</button>
+
+    <p class="hint">These stay saved until you change them here.</p>
+  </div>
+</div>
+<main>
+  <section id="panel">
+    <div id="keyErr" class="err"></div>
+
+    <div id="invites"></div>
+    <p class="hint setup" id="setupNote"></p>
+    <div id="inbox"></div>
+
+    <h2>Deliveries</h2>
+    <div id="stopAC" class="adder"></div>
+    <div class="row adder" style="margin-top:8px">
+      <button id="upl" disabled>🖼 Upload receipt</button>
+    </div>
+    <input id="fileUp" type="file" accept="image/*" hidden>
+    <div id="scan" class="adder"></div>
+    <ol id="stops"></ol>
+    <p class="hint" id="count">Add up to 23 stops.</p>
+
+    <details style="margin-top:12px"><summary class="hint" style="cursor:pointer">Text message to customers</summary>
+      <textarea id="tpl"></textarea>
+      <p class="hint">{name} becomes the customer's first name, {eta} the estimated arrival time, and {link} their private tracking page (added to the end automatically if you leave it out, once the route has started). The text opens in your messaging app and you tap Send.</p>
+    </details>
+    <button id="go" class="primary" disabled>Find best route</button>
+    <div id="err" class="err"></div>
+    <div id="results"></div>
+    <div id="history" class="hist"></div>
+  </section>
+  <div id="map"></div>
+</main>
+
+<script src="/history-common.js"></script>
+<script src="/scan-common.js"></script>
+<script>
+// ---SOLVER-START
+const BIG = 1e9;
+
+function tourCost(c, order){
+  if(!order.length) return 0;
+  let t = c[0][order[0]];
+  for(let i=0;i<order.length-1;i++) t += c[order[i]][order[i+1]];
+  return t + c[order[order.length-1]][0];
+}
+
+// Exact round-trip solver (Held-Karp). Node 0 is the depot.
+function heldKarp(c){
+  const m = c.length-1, full = 1<<m;
+  const dp = new Float64Array(full*m).fill(Infinity);
+  const par = new Int8Array(full*m).fill(-1);
+  for(let j=0;j<m;j++) dp[(1<<j)*m+j] = c[0][j+1];
+  for(let mask=1;mask<full;mask++){
+    for(let j=0;j<m;j++){
+      if(!(mask&(1<<j))) continue;
+      const cur = dp[mask*m+j];
+      if(cur===Infinity) continue;
+      for(let k=0;k<m;k++){
+        if(mask&(1<<k)) continue;
+        const nm = mask|(1<<k), v = cur + c[j+1][k+1];
+        if(v < dp[nm*m+k]){ dp[nm*m+k]=v; par[nm*m+k]=j; }
+      }
+    }
+  }
+  let best=Infinity, bj=0;
+  for(let j=0;j<m;j++){
+    const v = dp[(full-1)*m+j] + c[j+1][0];
+    if(v<best){ best=v; bj=j; }
+  }
+  const order=[]; let mask=full-1, j=bj;
+  while(j!==-1){ order.push(j+1); const p=par[mask*m+j]; mask^=(1<<j); j=p; }
+  return order.reverse();
+}
+
+// Multi-start local search (2-opt + or-opt) for larger sets: near-optimal.
+function localSearch(c, order){
+  const m = order.length;
+  let best = tourCost(c, order), improved = true;
+  while(improved){
+    improved = false;
+    for(let i=0;i<m-1;i++) for(let j=i+1;j<m;j++){            // 2-opt
+      const cand = order.slice(0,i).concat(order.slice(i,j+1).reverse(), order.slice(j+1));
+      const v = tourCost(c,cand);
+      if(v < best-1e-9){ order=cand; best=v; improved=true; }
+    }
+    for(let len=1;len<=3;len++) for(let i=0;i+len<=m;i++) for(let j=0;j<=m-len;j++){  // or-opt (move 1-3 stops)
+      if(i===j) continue;
+      const cand = order.slice(); const seg = cand.splice(i,len); cand.splice(j,0,...seg);
+      const v = tourCost(c,cand);
+      if(v < best-1e-9){ order=cand; best=v; improved=true; }
+    }
+  }
+  return order;
+}
+function heuristic(c){
+  const m = c.length-1;
+  const nn = first => {
+    const left = new Set(Array.from({length:m},(_,i)=>i+1)); left.delete(first);
+    const order=[first]; let cur=first;
+    while(left.size){ let b=-1,bv=Infinity; for(const k of left) if(c[cur][k]<bv){bv=c[cur][k];b=k;} order.push(b); left.delete(b); cur=b; }
+    return order;
+  };
+  let best=null, bestCost=Infinity;
+  const consider = o => { o=localSearch(c,o); const v=tourCost(c,o); if(v<bestCost){bestCost=v;best=o;} };
+  for(let f=1;f<=m;f++) consider(nn(f));
+  for(let r=0;r<20;r++){                                       // random restarts
+    const o=Array.from({length:m},(_,i)=>i+1);
+    for(let i=m-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [o[i],o[j]]=[o[j],o[i]]; }
+    consider(o);
+  }
+  return best;
+}
+
+const EXACT_LIMIT = 15;
+function solveTSP(c){
+  const m = c.length-1;
+  if(m<=0) return [];
+  if(m===1) return [1];
+  return m<=EXACT_LIMIT ? heldKarp(c) : heuristic(c);
+}
+// Where does the route end? The store by default; home on the last run of the night.
+// Last run = 9 pm or later (and before 4 am, for shifts that run past midnight).
+function lateShift(d){ const hr = d.getHours(); return hr >= 21 || hr < 4; }
+function pickFinish(mode, hasHome, now){
+  if(mode === 'home') return hasHome ? 'home' : 'store';
+  if(mode === 'store') return 'store';
+  return hasHome && lateShift(now) ? 'home' : 'store';
+}
+// Open-ended version of the cost matrix: node 0 stays the start, but the "return" column now costs the trip to the finish point.
+function withFinish(full, n){           // full is (n+1)x(n+1): [start, stops..., finish]
+  const c = [];
+  for(let i=0;i<n;i++){ c.push(full[i].slice(0,n)); }
+  for(let i=1;i<n;i++) c[i][0] = full[i][n];
+  return c;
+}
+// ---SOLVER-END
+
+// ---------- App ----------
+const $ = id => document.getElementById(id);
+const MAX_STOPS = 23;
+const COLORS = { fast:'#1a73e8', short:'#e8710a' };
+let map, AdvancedMarkerElement, PinElement, user = null, saveTimer = null;
+let msgApp = 'sms', depot = null, home = null, finishMode = 'auto', company = '', stops = [];
+let role = 'driver', managed = false, inbox = null, pollTimer = null;
+let plans = null, active = 'fast', run = null;
+let timing = { dropMinutes:3, startBufferMinutes:5 };   // allowances for realistic arrival times; the admin can change them
+let overlays = [];
+
+// ---------- Server API ----------
+async function api(method, path, body){
+  const r = await fetch(path, { method, credentials:'same-origin',
+    headers: body ? {'Content-Type':'application/json'} : {}, body: body ? JSON.stringify(body) : undefined });
+  let j = null; try{ j = await r.json(); }catch(e){}
+  if(r.status===401 && user){ user=null; showAuth('Your session ended. Please sign in again.'); }
+  if(!r.ok) throw new Error((j && j.error) || ('Request failed ('+r.status+')'));
+  return j;
+}
+function save(){ clearTimeout(saveTimer); saveTimer = setTimeout(pushState, 400); }
+async function pushState(){
+  try{ await api('PUT','/api/state',{ depot, home, finishMode, msgApp, company, stops, template:$('tpl').value }); }
+  catch(e){ showErr('Could not save: '+e.message); }
+}
+async function loadState(){
+  const s = await api('GET','/api/state');
+  depot = s.depot; home = s.home || null; finishMode = s.finishMode || 'auto'; msgApp = s.msgApp || 'sms'; renderMsgApp(); company = s.company || ''; stops = s.stops;
+  $('companyName').value = company;
+  role = s.role || 'driver'; managed = !!s.managed;
+  $('finishMode').value = finishMode;
+  $('tpl').value = s.template || DEFAULT_TPL;
+}
+
+function h(tag, attrs={}, ...kids){
+  const e = document.createElement(tag);
+  for(const [k,v] of Object.entries(attrs)){
+    if(k==='class') e.className=v;
+    else if(k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k,v);
+  }
+  for(const k of kids) e.append(k);
+  return e;
+}
+const fmtDur = s => { const m=Math.round(s/60); return m<60? `${m} min` : `${Math.floor(m/60)} h ${m%60} min`; };
+const fmtTime = ms => new Date(ms).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+const DEFAULT_TPL = 'Hi {name}, your delivery is on its way and should arrive {eta}.';
+// The text app each person picked in Settings: the phone's own Messages, WhatsApp, or TextNow.
+const MSG_APPS = { sms:{label:'Messages', icon:'💬'}, whatsapp:{label:'WhatsApp', icon:'🟢'}, textnow:{label:'TextNow', icon:'📲'} };
+function renderMsgApp(){
+  document.querySelectorAll('#msgApps button').forEach(b=>{ const on = b.dataset.app===msgApp; b.classList.toggle('on',on); b.setAttribute('aria-checked',on); });
+  $('msgHint').textContent = msgApp==='whatsapp' ? 'The customer needs WhatsApp on their number.'
+    : msgApp==='textnow' ? 'TextNow cannot pre-fill a message, so tapping Text copies it and opens TextNow. Paste it into the chat.' : '';
+}
+function messageNumber(st){
+  const d = (st.phone||'').replace(/[^\d+]/g,'');
+  return d.startsWith('+') ? d : d.length===10 ? '+1'+d : d.length===11 && d[0]==='1' ? '+'+d : d;
+}
+// The customer gets a window, not a single minute: rounded down to 5 minutes, 10 wide for the next stop and 15 wide for later ones.
+function fmtWindow(etaMs, ahead){
+  const from = Math.floor(etaMs/300000)*300000, to = from + (ahead<=1 ? 10 : 15)*60000;
+  let a = fmtTime(from); const b = fmtTime(to);
+  const sa = a.match(/\s?[AP]M$/i), sb = b.match(/\s?[AP]M$/i);
+  if(sa && sb && sa[0].toLowerCase()===sb[0].toLowerCase()) a = a.replace(sa[0],'');
+  return `between ${a} and ${b}`;
+}
+function messageBody(st, etaMs, token, ahead){
+  const first = (st.customer||'').trim().split(/\s+/)[0] || 'there';
+  const url = token ? `${location.origin}/t/${token}` : '';
+  let tpl = ($('tpl').value||DEFAULT_TPL).replace(/\b(?:around|about|at|by|near)\s+\{eta\}/gi,'{eta}');
+  if(url && !tpl.includes('{link}')) tpl += '\n\nTrack your delivery: {link}';
+  return tpl.split('{name}').join(first).split('{eta}').join(fmtWindow(etaMs, ahead||0)).split('{link}').join(url).trim();
+}
+function callHref(st){ return 'tel:'+messageNumber(st); }
+function smsHref(st, etaMs, token, ahead){
+  const num = messageNumber(st), body = messageBody(st, etaMs, token, ahead);
+  if(msgApp==='whatsapp') return `https://wa.me/${num.replace(/\D/g,'')}?text=${encodeURIComponent(body)}`;
+  // TextNow has no link that fills in a message (its iPhone Shortcut only takes a typed number or a saved contact), so the
+  // message is copied and the TextNow app is opened: Android by package name, iPhone by the app's own link scheme.
+  if(msgApp==='textnow') return /android/i.test(navigator.userAgent)
+    ? 'intent://open#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=com.enflick.android.TextNow;end'
+    : 'textnow://';
+  return `sms:${num}?&body=${encodeURIComponent(body)}`;
+}
+// Wires a text link: refreshes the arrival time on tap, and for TextNow copies the message first.
+function wireText(a, st, getEta, tok, ahead){
+  a.href = smsHref(st, getEta(), tok, ahead);
+  if(msgApp==='whatsapp'){ a.target = '_blank'; a.rel = 'noopener'; }
+  a.addEventListener('click',()=>{
+    a.href = smsHref(st, getEta(), tok, ahead);
+    if(msgApp!=='textnow') return;
+    try{ navigator.clipboard.writeText(messageBody(st, getEta(), tok, ahead)); }catch(err){}
+    toast(`Message copied for ${(st.phone||'').trim()}. In TextNow, open that number's chat and paste it, then send. (Tap to close)`);
+  });
+}
+const fmtDist = m => `${(m/1000).toFixed(m<10000?1:0)} km`;
+
+// ---------- Maps loading ----------
+async function loadMaps(){
+  $('keyErr').textContent='';
+  if(window.google && google.maps){ initMaps(); return; }
+  let key;
+  try{ const cfg = await api('GET','/api/config'); key = cfg.googleBrowserKey; if(cfg.timing) timing = cfg.timing; }catch(e){ $('keyErr').textContent = e.message; return; }
+  if(!key){ $('keyErr').textContent='The server has no Google Maps key set yet.'; return; }
+  window.gm_authFailure = () => { $('keyErr').textContent='Google rejected the Maps key. Check the key and that the APIs are enabled.'; };
+  const s = document.createElement('script');
+  window.__mapsReady = () => initMaps();   // Google calls this once the API is fully ready
+  s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&loading=async&v=weekly&callback=__mapsReady`;
+  s.onerror = () => { $('keyErr').textContent='Could not load Google Maps.'; };
+  document.head.append(s);
+}
+
+async function initMaps(){
+  try{
+    for(let i=0; i<50 && !(window.google && google.maps && google.maps.importLibrary); i++) await new Promise(r=>setTimeout(r,100));
+    const { Map } = await google.maps.importLibrary('maps');
+    ({ AdvancedMarkerElement, PinElement } = await google.maps.importLibrary('marker'));
+    const { PlaceAutocompleteElement } = await google.maps.importLibrary('places');
+    map = new Map($('map'), { center:{lat:43.65,lng:-79.38}, zoom:10, mapId:'DEMO_MAP_ID', streetViewControl:false, mapTypeControl:false });
+
+    const mk = (hostId, onPick) => {
+      const host = $(hostId); host.innerHTML='';
+      const el = new PlaceAutocompleteElement({});
+      el.setAttribute('placeholder', hostId==='depotAC' ? 'Search pickup address' : hostId==='homeAC' ? 'Search home address (optional)' : 'Search delivery address');
+      el.addEventListener('gmp-select', async ({placePrediction}) => {
+        try{
+          const place = placePrediction.toPlace();
+          await place.fetchFields({ fields:['displayName','formattedAddress','location'] });
+          onPick({ name:place.displayName, address:place.formattedAddress, lat:place.location.lat(), lng:place.location.lng() });
+          try{ el.value=''; }catch(e){}
+        }catch(e){ showErr(e.message); }
+      });
+      host.append(el);
+    };
+    mk('depotAC', p => { depot=p; plans=null; save(); render(); });
+    mk('homeAC', p => { home=p; if(!run) plans=null; save(); render(); });
+    mk('stopAC', addStop);
+    render(); drawPins();
+  }catch(e){ $('keyErr').textContent = 'Setup failed: '+e.message; }
+}
+
+function miniInput(ph, val, set, type='text'){
+  const i = h('input',{type, placeholder:ph}); i.value = val||'';
+  i.addEventListener('change', ()=>{ set(i.value.trim()); save(); renderResults(); });
+  if(dispatchOnly()) i.readOnly = true;   // drivers get their deliveries from dispatch, as they are
+  return i;
+}
+let toastTimer;
+function toast(m){
+  let t = $('toast'); if(!t){ t = h('div',{id:'toast',role:'status',onclick:()=>{ t.hidden = true; }}); document.body.append(t); }
+  t.textContent = m; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(()=>{ t.hidden = true; }, 20000);
+}
+function showErr(m){ $('err').textContent = m||''; }
+// Only the admin account and dispatch add deliveries. Everyone else just receives the list from dispatch.
+const dispatchOnly = () => role==='driver' && !(user && user.isAdmin);
+function addStop(p){
+  if(dispatchOnly()) return showErr('Deliveries come from dispatch.');
+  if(stops.length>=MAX_STOPS) return showErr(`Maximum ${MAX_STOPS} stops.`);
+  showErr(''); stops.push(p); plans=null; save(); render();
+}
+
+// ---------- Rendering ----------
+function renderTitle(){
+  const t = (company ? company+' ' : '') + 'Delivery Planner';
+  $('appTitle').textContent = t; document.title = t;
+}
+function render(){
+  renderTitle();
+  const locked = (managed && role==='driver') || dispatchOnly();   // drivers inherit the company details; dispatch edits them
+  $('coBlock').hidden = locked; $('managedNote').hidden = !locked;
+  $('managedNote').textContent = managed ? 'Your company name and pickup location are set by your dispatcher.' : 'Deliveries, company name and pickup location come from your dispatcher.';
+  document.body.classList.toggle('dispatchonly', dispatchOnly()); $('leaveCo').hidden = !(managed && role==='driver');
+  document.body.classList.toggle('dispatcher', role==='dispatcher');
+  $('setClose').disabled = setupLocked();
+  $('setClose').textContent = setupLocked() ? 'Add pickup to continue' : 'Done';
+  const db = $('depotBox'); db.innerHTML='';
+  if(depot) db.append(h('div',{class:'depot'},
+    h('div',{class:'badge'},'⌂'),
+    h('div',{class:'t'}, ...(company?[h('span',{class:'co'},company)]:[]), h('b',{},depot.name||depot.address), h('span',{},depot.address||'')),
+    ...(managed?[]:[h('button',{class:'x',onclick:()=>{depot=null;plans=null;save();render();}},'×')])));
+  const hb = $('homeBox'); hb.innerHTML='';
+  if(home) hb.append(h('div',{class:'depot'},
+    h('div',{class:'badge'},'🏠'),
+    h('div',{class:'t'}, h('b',{},home.name||home.address), h('span',{},home.address||'')),
+    h('button',{class:'x',onclick:()=>{home=null;if(!run)plans=null;save();render();}},'×')));
+  $('finishMode').value = finishMode;
+  const fk = pickFinish(finishMode, !!home, new Date());
+  $('finishHint').textContent = !home
+    ? (finishMode==='home' ? 'Add your home address to finish there.' : 'Add your home address to finish there on your last run (9 pm or later).')
+    : finishMode==='auto' ? (fk==='home' ? 'It is late, so this route ends at home.' : 'Before 9 pm routes return to the pickup location. After 9 pm they end at home.')
+    : '';
+  const sn = $('setupNote'); sn.innerHTML = '';
+  const link = t => h('a',{href:'#',onclick:e=>{e.preventDefault();openSettings();}},t);
+  if(!depot && managed) sn.append('Your dispatcher has not set a pickup location yet.');
+  else if(!depot && dispatchOnly()) sn.append('Waiting for a dispatcher to add you to their team.');
+  else if(!depot) sn.append('Set your pickup location in ', link('settings'), ' to start planning.');
+  else {
+    const fin = finishMode==='store' ? 'back at pickup' : finishMode==='home' ? (home?'at home':'at home (add address)') : (home?'automatic: home after 9 pm':'back at pickup');
+    sn.append('Pickup: '+(company?company+' · ':'')+(depot.name||depot.address)+' · Finish: '+fin+' · ', link('Change'));
+  }
+  const ol = $('stops'); ol.innerHTML='';
+  stops.forEach((s,i)=> ol.append(h('li',{},
+    h('div',{class:'badge'},String(i+1)),
+    h('div',{class:'t'}, h('b',{},s.name||s.address, ...(s.deliveryId?[h('span',{class:'tag'},'Dispatch')]:[])), h('span',{},s.address||''),
+      h('div',{class:'mini'}, miniInput('Customer name', s.customer, v=>{s.customer=v;}), miniInput('Phone', s.phone, v=>{s.phone=v;}, 'tel'))),
+    ...(dispatchOnly()?[]:[h('button',{class:'x',onclick:()=>{stops.splice(i,1);plans=null;save();render();}},'×')]))));
+  $('count').textContent = dispatchOnly()
+    ? (stops.length ? `${stops.length} ${stops.length===1?'delivery':'deliveries'} on your route.` : 'Nothing on your route yet. Deliveries from dispatch show up here.')
+    : `${stops.length} of ${MAX_STOPS} stops added.`;
+  $('go').disabled = !(map && depot && stops.length>=1);
+  $('upl').disabled = !map;
+  drawPins(); renderResults();
+}
+
+function clearOverlays(){ overlays.forEach(o=>{ if(o.setMap) o.setMap(null); else o.map=null; }); overlays=[]; }
+
+function pin(pos, label, bg, title){
+  const p = new PinElement({ glyph:label, glyphColor:'#fff', background:bg, borderColor:'#fff' });
+  const m = new AdvancedMarkerElement({ map, position:pos, content:p.element, title });
+  overlays.push(m);
+}
+
+function drawPins(){
+  if(!map) return;
+  clearOverlays();
+  const b = new google.maps.LatLngBounds(); let any=false;
+  if(depot){ pin(depot,'⌂','#1c2230',company||'Pickup'); b.extend(depot); any=true; }
+  if(home){ pin(home,'🏠','#1c2230','Home'); b.extend(home); any=true; }
+  stops.forEach((s,i)=>{ pin(s,String(i+1),'#6a7385',s.name); b.extend(s); any=true; });
+  if(any && !plans) { map.fitBounds(b, 60); if(stops.length+(depot?1:0)===1) map.setZoom(13); }
+}
+
+// A plan keeps its own copy of its stops (in route order), so a delivered stop can leave the list without disturbing the route.
+const planList = p => p.list || p.order.map(i=>stops[i-1]);
+function drawPlan(kind){
+  active = kind;
+  clearOverlays();
+  const p = plans[kind], b = new google.maps.LatLngBounds();
+  const path = p.coords.map(([lng,lat])=>({lat,lng}));
+  const line = new google.maps.Polyline({ path, strokeColor:COLORS[kind], strokeWeight:5, strokeOpacity:.85, map });
+  overlays.push(line); path.forEach(x=>b.extend(x));
+  pin(depot,'⌂','#1c2230',company||'Pickup');
+  if(p.endKind==='home') pin(p.end,'🏠','#1c2230','Home');
+  planList(p).forEach((s,n)=>{ pin(s,String(n+1),COLORS[kind],s.name); });
+  map.fitBounds(b, 60);
+  renderResults();
+}
+
+// Driver changes the stop order (before starting): swap with the neighbour, then recompute road path, times and distance.
+let reorderBusy = false;
+async function moveStop(i, dir){
+  const p = plans && plans.fast; const j = i+dir;
+  if(!p || run || reorderBusy || j<0 || j>=p.order.length) return;
+  const order = p.order.slice(), list = planList(p).slice();
+  [order[i],order[j]] = [order[j],order[i]]; [list[i],list[j]] = [list[j],list[i]];
+  await applyOrder(order, list, true);
+}
+async function resetOrder(){
+  const p = plans && plans.fast; if(!p || !p.bestOrder || run || reorderBusy) return;
+  await applyOrder(p.bestOrder.slice(), p.bestList.slice(), false);
+}
+async function applyOrder(order, list, custom){
+  const p = plans.fast; reorderBusy = true; showErr(''); renderResults();
+  try{
+    const route = await api('POST','/api/routes/compute',{ depot:ll(depot), stops:list.map(ll), end: p.endKind==='home' ? ll(p.end) : undefined });
+    plans = { fast: { ...p, order, list, custom, ...route } };
+  }catch(e){ showErr(e.message); }
+  finally{ reorderBusy = false; drawPlan('fast'); }
+}
+
+function mapsLink(order){
+  const q = s => `${s.lat},${s.lng}`;
+  const wp = planList(plans[active]).map(q).join('|');
+  const fin = plans[active].end || depot;
+  return `https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=${q(depot)}&destination=${q(fin)}&waypoints=${encodeURIComponent(wp)}`;
+}
+
+// When will the driver reach leg i of plan p (a stop, or the trip back after the last one)? Allowances: time to get going before the
+// first leg, and one drop-off for every stop done on the way. Uses the phone's live estimate for the next stop when location is on.
+function stopEta(p, i){
+  const from = run ? run.i : 0;
+  if(i < from) return null;
+  const now = Date.now(), live = run && geo.on && geo.secs!=null && now-geo.fetchedAt < 120000;
+  const depart = !run ? now + timing.startBufferMinutes*60000
+    : (run.i===0 && !live && run.startedAt) ? Math.max(now, run.startedAt + timing.startBufferMinutes*60000) : now;
+  let secs = live ? geo.secs : p.legs[from].duration;
+  for(let j = from+1; j <= i; j++) secs += p.legs[j].duration;
+  return depart + secs*1000 + (i-from)*timing.dropMinutes*60000;
+}
+
+// ---------- Live location (driver's own screen only; never sent to the server) ----------
+const geo = { on:false, watch:null, pos:null, secs:null, meters:null, fetchedAt:0, fetchedPos:null, busy:false, err:'' };
+try{ geo.on = localStorage.getItem('rp_geo')==='1'; }catch(e){}
+const meters = (a,b) => { const R=6371000, r=x=>x*Math.PI/180, dLa=r(b.lat-a.lat), dLo=r(b.lng-a.lng);
+  const q=Math.sin(dLa/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dLo/2)**2; return 2*R*Math.asin(Math.sqrt(q)); };
+function geoTarget(){ return run && plans && plans[run.kind] && run.i < plans[run.kind].order.length ? planList(plans[run.kind])[run.i] : null; }
+// Seconds to the next stop: from the phone's position if we have a recent road estimate, else the plan's number.
+function liveSecs(planSecs){ return geo.on && geo.secs!=null && Date.now()-geo.fetchedAt < 120000 ? geo.secs : planSecs; }
+function paintLive(){
+  const el = $('liveLine'); if(!el) return;
+  const st = geoTarget();
+  if(!st){ el.textContent=''; return; }
+  if(!geo.on){ el.className='live off'; el.textContent=''; el.append(h('a',{href:'#',onclick:e=>{e.preventDefault();setGeo(true);}},'📍 Show how far I am from this stop')); return; }
+  el.className = 'live'+(geo.pos?'':' off');
+  if(geo.err){ el.className='live off'; el.textContent = geo.err; return; }
+  if(!geo.pos){ el.textContent = '📍 Finding your location…'; return; }
+  const straight = meters(geo.pos, st);
+  const fresh = geo.secs!=null && Date.now()-geo.fetchedAt < 120000;
+  el.textContent = fresh
+    ? `📍 ${fmtDur(geo.secs)} · ${fmtDist(geo.meters)} from here · arriving about ${fmtTime(Date.now()+geo.secs*1000)}`
+    : `📍 About ${fmtDist(straight)} away in a straight line`;
+}
+async function refreshRoadEta(){
+  const st = geoTarget();
+  if(!geo.on || !geo.pos || !st || geo.busy) return;
+  const moved = geo.fetchedPos ? meters(geo.fetchedPos, geo.pos) : Infinity;
+  if(Date.now()-geo.fetchedAt < 45000 || (moved < 150 && geo.fetchedAt && Date.now()-geo.fetchedAt < 180000)) return;
+  geo.busy = true;
+  const forStop = run.i, forRun = run;
+  try{
+    const r = await api('POST','/api/routes/compute',{ depot:{lat:geo.pos.lat,lng:geo.pos.lng}, stops:[ll(st)] });
+    if(run !== forRun || run.i !== forStop) return;      // the driver moved on while we were asking
+    geo.secs = r.legs[0].duration; geo.meters = r.legs[0].distance; geo.fetchedAt = Date.now(); geo.fetchedPos = geo.pos;
+    // Only a number of seconds goes to the server (so the customer's page and dispatch stay current), never the position.
+    if(run.id) api('POST',`/api/runs/${run.id}/eta`,{ seconds:geo.secs }).catch(()=>{});
+  }catch(e){} finally{ geo.busy = false; paintLive(); }
+}
+function onPos(p){
+  geo.err = ''; geo.pos = { lat:p.coords.latitude, lng:p.coords.longitude };
+  paintLive(); refreshRoadEta();
+}
+function onPosErr(e){
+  geo.err = e.code===1 ? 'Location is blocked. Allow it for this site in your browser settings, then switch it on again.' : 'Could not get your location right now.';
+  if(e.code===1) setGeo(false, true);
+  paintLive();
+}
+// The phone is only asked for its position while a route is running and the switch is on.
+function geoSync(){
+  const want = geo.on && !!run;
+  if(!want){
+    if(geo.watch!=null){ navigator.geolocation.clearWatch(geo.watch); geo.watch=null; }
+    geo.pos = null; geo.secs = null; geo.fetchedAt = 0; geo.fetchedPos = null; return;
+  }
+  if(geo.watch!=null) return;
+  if(!('geolocation' in navigator)){ geo.err='This browser cannot share location.'; geo.on=false; paintLive(); return; }
+  geo.watch = navigator.geolocation.watchPosition(onPos, onPosErr, { enableHighAccuracy:true, maximumAge:15000, timeout:30000 });
+}
+function setGeo(on, keepMsg){
+  geo.on = on; try{ localStorage.setItem('rp_geo', on?'1':'0'); }catch(e){}
+  const cb = $('geoOn'); if(cb) cb.checked = on;
+  if(!keepMsg) geo.err = '';
+  if(on && !('geolocation' in navigator)){ geo.err='This browser cannot share location.'; geo.on=false; if(cb) cb.checked=false; }
+  if(geo.watch!=null){ navigator.geolocation.clearWatch(geo.watch); geo.watch=null; }
+  geoSync(); paintLive();
+}
+// Checking the next stop again (after Delivered) must not reuse the previous stop's numbers.
+function geoNextStop(){ geo.secs = null; geo.fetchedAt = 0; geo.fetchedPos = null; refreshRoadEta(); }
+
+function startRun(){
+  const p = plans[active];
+  const r = run = { kind:active, i:0, id:null, queue:[], startedAt:Date.now() };
+  geoSync();
+  drawPlan(active);
+  api('POST','/api/runs',{ kind:active, totalSeconds:p.duration, totalMeters:p.distance, depot, end:p.endKind==='home' ? p.end : null,
+      returnMeters:p.legs[p.order.length].distance, returnSeconds:p.legs[p.order.length].duration,
+      stops:planList(p).map((st,n)=>({ ...st, legMeters:p.legs[n].distance, legSeconds:p.legs[n].duration })) })
+    .then(x => { r.id = x.id; r.tokens = x.tokens || []; r.queue.splice(0).forEach(f=>f()); renderResults(); })
+    .catch(e => showErr('History not saved: '+e.message));
+}
+// Finish: the route is over and lives in history, so clear everything that belonged to it.
+function finishRoute(){
+  run = null; plans = null; showErr(''); geoSync();
+  clearOverlays(); drawPins(); render(); renderResults();
+  refreshTodaySoon();
+}
+function runEvent(type, seq){
+  const r = run;
+  const go = () => api('POST', `/api/runs/${r.id}/${type}`, type==='delivered' ? {seq} : {}).then(refreshTodaySoon).catch(()=>{});
+  if(r.id) go(); else r.queue.push(go);
+}
+const navLink = pt => `https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${pt.lat},${pt.lng}`;
+function runPanel(){
+  const p = plans[run.kind];
+  const box = h('div',{class:'run'});
+  if(run.i >= p.order.length){
+    box.append(h('b',{},'All deliveries done 🎉'), h('div',{class:'eta'}, p.endKind==='home' ? 'Last one done. Head home.' : 'Head back to the pickup location.'),
+      h('a',{class:'open',href:navLink(p.end||depot),target:'_blank',rel:'noopener'}, p.endKind==='home' ? 'Navigate home ↗' : 'Navigate to pickup ↗'),
+      h('button',{onclick:finishRoute},'Finish'));
+    return box;
+  }
+  const st = planList(p)[run.i];
+  const planSecs = p.legs[run.i].duration;
+  box.append(h('div',{class:'eta'},`NEXT · STOP ${run.i+1} OF ${p.order.length}`),
+    h('b',{}, st.customer||st.name||st.address),
+    h('div',{class:'eta'}, st.address||''),
+    h('div',{style:'margin-top:4px'}, `${fmtDur(planSecs)} away · arriving about ${fmtTime(stopEta(p, run.i))}`),
+    h('div',{id:'liveLine',class:'live'}));
+  if(st.phone){
+    const first = (st.customer||'').trim().split(/\s+/)[0] || 'customer';
+    const tok = run.tokens && run.tokens[run.i];
+    const a = h('a',{class:'sms big'}, `Text ${first}: on my way`);
+    wireText(a, st, ()=>stopEta(p, run.i), tok, 0);
+    box.append(a, h('a',{class:'call big',href:callHref(st)}, `📞 Call ${first}`));
+  } else box.append(h('p',{class:'hint'},'No phone number saved for this stop. Add one in the list above to get a ready-made text and a Call button.'));
+  box.append(h('a',{class:'open',href:navLink(st),target:'_blank',rel:'noopener'},'Navigate to this stop ↗'),
+    h('button',{onclick:()=>{
+      const seq=run.i; run.i++; runEvent('delivered',seq); if(run.i>=p.order.length) runEvent('complete');
+      // Delivered: it is in history now, so it leaves the list of what is still to do.
+      stops = stops.filter(x => x !== st); geoNextStop(); save(); render(); renderResults();
+    }}, '✓ Delivered, next stop'));
+  setTimeout(()=>{ paintLive(); refreshRoadEta(); },0);
+  return box;
+}
+function renderResults(){
+  const box = $('results'); box.innerHTML='';
+  if(!plans){ run=null; geoSync(); return; }
+  box.append(h('h2',{},'Results'));
+  const p0 = plans.fast;
+  box.append(h('div',{class:'cards one'}, h('div',{class:'card fast active'},
+    h('div',{class:'k'},p0.custom?'Your order':'Best route'),
+    h('div',{class:'big'},fmtDur(p0.duration)),
+    h('div',{class:'sub'},fmtDist(p0.distance)))));
+  if(!run) box.append(h('p',{class:'hint'},`Arrival times include ${timing.startBufferMinutes} min to get going and ${timing.dropMinutes} min for each drop-off. Customers are told a window, not a single minute.`));
+  if(p0.custom && !run) box.append(h('p',{class:'hint'},'You changed the order. ', h('a',{href:'#',onclick:e=>{e.preventDefault();resetOrder();}},'Back to the fastest order')));
+  if(stops.length>EXACT_LIMIT) box.append(h('p',{class:'hint'},'With this many stops the order is near-optimal rather than guaranteed best.'));
+  if(run) box.append(runPanel());
+  else box.append(h('button',{class:'primary',style:'background:var(--ok);border-color:var(--ok)',
+    onclick:startRun}, '▶ Start route'));
+  const p = plans[active];
+  const ul = h('ul',{class:'legs'});
+  const pickName = company || 'Pickup';
+  const endName = p.endKind==='home' ? 'Home' : pickName;
+  const names = [pickName, ...planList(p).map(s=>s.customer||s.name||s.address), endName];
+  p.legs.forEach((l,i)=>{
+    const stop = i < p.order.length ? planList(p)[i] : null;
+    const eta = stopEta(p, i);
+    const info = h('div',{}, `${names[i]} → ${names[i+1]}`);
+    info.append(h('div',{class:'eta'}, eta===null ? 'Done' : `${stop?'Arrive about':(p.endKind==='home'?'Home about':'Back at pickup about')} ${fmtTime(eta)}`));
+    const li = h('li',{},
+      h('div',{class:'badge',style:`background:${i===0?'#1c2230':COLORS[active]}`}, i===0?'⌂':String(i)),
+      info,
+      h('div',{class:'m'}, `${fmtDur(l.duration)} · ${fmtDist(l.distance)}`));
+    if(stop && !run){
+      const up = h('button',{type:'button','aria-label':'Move earlier',title:'Do this stop earlier',onclick:()=>moveStop(i,-1)},'▲');
+      const dn = h('button',{type:'button','aria-label':'Move later',title:'Do this stop later',onclick:()=>moveStop(i,1)},'▼');
+      if(i===0||reorderBusy) up.disabled = true; if(i===p.order.length-1||reorderBusy) dn.disabled = true;
+      li.insertBefore(h('div',{class:'mv'},up,dn), li.firstChild);
+    }
+    if(stop && stop.phone && eta!==null){
+      const tok = run && run.kind===active && run.tokens ? run.tokens[i] : null;
+      const a = h('a',{class:'sms'},'Text');
+      wireText(a, stop, ()=>stopEta(p, i), tok, i-(run?run.i:0));
+      li.append(a, h('a',{class:'call',href:callHref(stop)},'Call'));
+    }
+    ul.append(li);
+  });
+  box.append(ul);
+  box.append(h('a',{class:'open',href:mapsLink(p.order),target:'_blank',rel:'noopener'},'Open this route in Google Maps ↗'));
+}
+
+// ---------- Routing (calculated on the server) ----------
+const ll = p => ({ lat:p.lat, lng:p.lng });
+async function optimize(){
+  showErr(''); $('go').disabled=true; $('go').textContent='Calculating…';
+  try{
+    const endKind = pickFinish(finishMode, !!home, new Date());
+    const end = endKind==='home' ? home : depot;
+    const n = stops.length + 1;
+    const pts = endKind==='home' ? [depot,...stops,home] : [depot,...stops];
+    const { time, dist } = await api('POST','/api/routes/matrix',{ points:pts.map(ll) });
+    // One route: the order with the least total driving time (traffic-aware times from Google).
+    const order = solveTSP(endKind==='home' ? withFinish(time,n) : time);
+    const route = await api('POST','/api/routes/compute',{ depot:ll(depot), stops:order.map(i=>ll(stops[i-1])), end: endKind==='home' ? ll(home) : undefined });
+    const out = { fast: { bestOrder: order.slice(), bestList: order.map(i=>stops[i-1]), order, list: order.map(i=>stops[i-1]), endKind, end, ...route } };
+    plans = out; run = null; drawPlan('fast');
+  }catch(e){
+    showErr(e.message);
+  }finally{
+    $('go').textContent='Find best route'; $('go').disabled = !(map && depot && stops.length>=1);
+  }
+}
+
+// ---------- Today (one card for the day; everything older lives on the History page) ----------
+let todayTimer = null;
+function refreshTodaySoon(){ clearTimeout(todayTimer); todayTimer = setTimeout(()=>loadToday().catch(()=>{}), 500); }
+async function loadToday(){
+  const box = $('history');
+  const n = new Date();
+  const from = new Date(n.getFullYear(), n.getMonth(), n.getDate()).toISOString();   // local midnight
+  const data = await api('GET','/api/runs?limit=60&from='+encodeURIComponent(from));
+  const today = HistoryUI.groupByDay(data.runs).find(d => d.key === HistoryUI.dayKey(new Date().toISOString()));
+  box.innerHTML = '';
+  box.append(h('h2',{},'Today'));
+  if(today) box.append(HistoryUI.renderDayCard(today));
+  else box.append(h('p',{class:'hint'},'No deliveries completed yet today.'));
+  box.append(h('a',{class:'open',href:'/history.html'},'See all history →'));
+}
+
+// ---------- Receipt scan (shared code in /scan-common.js) ----------
+const scanner = ReceiptScan.create({
+  box: $('scan'), h,
+  getCenter: () => depot || { lat:map.getCenter().lat(), lng:map.getCenter().lng() },
+  onAdd: (p, c) => addStop({ ...p, customer:c.name, phone:c.phone }),
+});
+const onReceipt = file => scanner.read(file);
+
+// ---------- Sign-in ----------
+let authMode = 'login';
+function showAuth(msg){
+  $('auth').hidden = false; $('aErr').textContent = msg || '';
+  $('who').textContent=''; $('who').hidden = $('dashBtn').hidden = $('helpBtn').hidden = $('histBtn').hidden = $('logout').hidden = true; $('settings').hidden = true; firstRun = false;
+}
+function setAuthMode(m){
+  authMode = m;
+  $('authTitle').textContent = m==='login' ? 'Sign in' : 'Create account';
+  $('aSubmit').textContent = m==='login' ? 'Sign in' : 'Create account';
+  $('aInvite').hidden = $('aRole').hidden = m==='login';
+  $('aPass').autocomplete = m==='login' ? 'current-password' : 'new-password';
+  $('aToggle').textContent = m==='login' ? 'Create an account' : 'I already have an account';
+  $('aErr').textContent = '';
+}
+$('aToggle').onclick = e => { e.preventDefault(); setAuthMode(authMode==='login'?'register':'login'); };
+$('authForm').addEventListener('submit', async e => {
+  e.preventDefault(); $('aErr').textContent=''; $('aSubmit').disabled = true;
+  try{
+    const body = { email:$('aEmail').value, password:$('aPass').value };
+    if(authMode==='register'){ body.invite = $('aInvite').value; body.accountType = $('aRole').value; }
+    user = await api('POST', authMode==='login' ? '/api/auth/login' : '/api/auth/register', body);
+    $('aPass').value=''; await enterApp();
+  }catch(err){ $('aErr').textContent = err.message; }
+  finally{ $('aSubmit').disabled = false; }
+});
+$('logout').onclick = async () => { try{ await api('POST','/api/auth/logout'); }catch(e){} location.reload(); };
+$('histBtn').onclick = () => { location.href = '/history.html'; };
+$('dashBtn').onclick = () => { location.href = '/dashboard.html'; };
+$('helpBtn').onclick = () => { location.href = '/help.html'; };
+$('geoOn').checked = geo.on; $('geoOn').onchange = e => setGeo(e.target.checked);
+document.querySelectorAll('#msgApps button').forEach(b=>b.onclick=()=>{ msgApp=b.dataset.app; renderMsgApp(); save(); if(plans) render(); });
+$('finishMode').onchange = () => { finishMode = $('finishMode').value; if(!run) plans=null; save(); render(); };   // a route in progress keeps its plan
+// A brand-new account (no pickup location yet) is taken straight to Settings and can't leave until one is set.
+let firstRun = false;
+const setupLocked = () => firstRun && !depot && !(managed && role==='driver') && !dispatchOnly();
+function openSettings(first){
+  firstRun = first === true || firstRun;
+  $('setWho').textContent = user ? 'Signed in as '+user.email : '';
+  $('setWelcome').hidden = !firstRun;
+  $('settings').hidden = false; render();
+}
+function closeSettings(){
+  if(setupLocked()) return;
+  firstRun = false; $('setWelcome').hidden = true; $('settings').hidden = true;
+  if(role==='dispatcher') location.href = '/dispatch.html';   // dispatch has nothing else to do on this page
+}
+$('who').onclick = () => openSettings();
+$('setClose').onclick = closeSettings;
+$('settings').addEventListener('click', e => { if(e.target === $('settings')) closeSettings(); });
+$('companyName').addEventListener('input', () => { company = $('companyName').value.trim(); renderTitle(); });
+$('companyName').addEventListener('change', () => { company = $('companyName').value.trim(); save(); render(); });
+document.addEventListener('keydown', e => { if(e.key==='Escape') closeSettings(); });
+
+// ---------- Dispatch (driver side): invites, deliveries from dispatch, shared pool ----------
+function stopFromDelivery(d){ return { name:d.name||'', address:d.address||'', lat:d.lat, lng:d.lng, customer:d.customer||'', phone:d.phone||'', deliveryId:d.id }; }
+function addFromDispatch(list){
+  let n = 0;
+  for(const d of list){
+    if(stops.length>=MAX_STOPS){ showErr(`Maximum ${MAX_STOPS} stops.`); break; }
+    if(stops.some(s=>s.deliveryId===d.id)) continue;
+    stops.push(stopFromDelivery(d)); n++;
+  }
+  if(n){ showErr(''); plans=null; save(); render(); }
+  return n;
+}
+function renderInvites(me){
+  const box = $('invites'); box.innerHTML = '';
+  for(const inv of (me && me.pendingInvites) || []){
+    const reload = () => location.reload();
+    box.append(h('div',{class:'box'},
+      h('b',{}, `${inv.name || 'A dispatcher'} added you as a driver`),
+      h('div',{class:'small'},'Accept to get deliveries from them. Your company name and pickup location will come from them.'),
+      h('div',{class:'row'},
+        h('button',{class:'primary',style:'margin:0',onclick:async()=>{ try{ await api('POST','/api/invites/'+inv.id+'/accept'); reload(); }catch(e){ showErr(e.message); } }},'Accept'),
+        h('button',{onclick:async()=>{ try{ await api('DELETE','/api/invites/'+inv.id); box.removeChild(box.firstChild); }catch(e){ showErr(e.message); } }},'Decline'))));
+  }
+}
+function renderInbox(note){
+  const box = $('inbox'); box.innerHTML = '';
+  if(!(managed && role==='driver')) return;
+  const onRoute = new Set(stops.map(s=>s.deliveryId).filter(Boolean));
+  const mine = inbox ? inbox.assigned.filter(d=>!onRoute.has(d.id)) : [], pool = inbox ? inbox.pool.filter(d=>!onRoute.has(d.id)) : [];
+  if(!mine.length && !pool.length && !note) return;
+  box.append(h('h2',{},'From dispatch'));
+  if(note) box.append(h('p',{class:'hint'},note));
+  if(mine.length){
+    box.append(h('div',{class:'box'},
+      h('b',{}, `${mine.length} ${mine.length===1?'delivery':'deliveries'} assigned to you`),
+      h('div',{class:'small'}, mine.map(d=>d.customer||d.address).join(', ')),
+      h('div',{class:'row'}, h('button',{class:'primary',style:'margin:0',onclick:()=>{ addFromDispatch(mine); renderInbox(); pollInbox(); }},'Add to my route'))));
+  }
+  if(pool.length){
+    const wrap = h('div',{class:'box'}, h('b',{}, `Unassigned (${pool.length})`), h('div',{class:'small'},'Tap Take to claim one.'));
+    for(const d of pool){
+      wrap.append(h('div',{class:'row'},
+        h('div',{style:'flex:1;min-width:0'}, h('b',{}, d.customer||d.address), h('span',{class:'small'}, d.address||'')),
+        h('button',{onclick:async()=>{ try{ const x = await api('POST','/api/dispatch/claim',{ids:[d.id]}); addFromDispatch(x.claimed); if(x.taken) showErr('Someone else took that one.'); }catch(e){ showErr(e.message); } renderInbox(); pollInbox(); }},'Take')));
+    }
+    box.append(wrap);
+  }
+}
+async function pollInbox(){
+  if(!(managed && role==='driver') || !user) return;
+  try{
+    inbox = await api('GET','/api/dispatch/inbox');
+    let note = '';
+    if(!run){   // never change the list under a route that is in progress
+      const mine = new Set(inbox.mineIds);
+      const gone = stops.filter(s=>s.deliveryId && !mine.has(s.deliveryId));
+      if(gone.length){ stops = stops.filter(s=>!s.deliveryId || mine.has(s.deliveryId)); plans=null; save(); render(); note = `Dispatch moved ${gone.length} ${gone.length===1?'delivery':'deliveries'} off your route.`; }
+    }
+    renderInbox(note);
+  }catch(e){ /* try again on the next poll */ }
+}
+function startInboxPolling(){
+  clearInterval(pollTimer);
+  pollTimer = setInterval(()=>{ if(!document.hidden) pollInbox(); }, 30000);
+  document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) pollInbox(); });
+  pollInbox();
+}
+$('leaveCo').onclick = async () => {
+  if(!confirm('Leave this company? Deliveries assigned to you go back to dispatch.')) return;
+  try{ await api('POST','/api/company/leave'); location.reload(); }catch(e){ showErr(e.message); }
+};
+$('dispBtn').onclick = () => { location.href = '/dispatch.html'; };
+$('adminBtn').onclick = () => { location.href = '/admin.html'; };
+
+async function enterApp(){
+  $('auth').hidden = true;
+  try{ user = await api('GET','/api/me'); }catch(e){}
+  $('who').textContent = user.email; $('who').hidden = $('dashBtn').hidden = $('helpBtn').hidden = $('histBtn').hidden = $('logout').hidden = false;
+  try{ await loadState(); }catch(e){ showErr(e.message); }
+  $('dispBtn').hidden = role !== 'dispatcher';
+  $('adminBtn').hidden = !user.isAdmin;
+  render(); renderInvites(user);
+  if(role==='dispatcher'){
+    // Dispatch accounts only use this page to set the company name and pickup location.
+    loadMaps();
+    if(!depot) openSettings(true);
+    else if(/[?&]settings=1/.test(location.search)) openSettings();
+    else location.replace('/dispatch.html');
+    return;
+  }
+  loadMaps();
+  if(!depot && !managed && !dispatchOnly()) openSettings(true);              // first login: settings come first
+  loadToday().catch(()=>{});
+  startInboxPolling();
+}
+
+// ---------- Init ----------
+$('tpl').addEventListener('change', save);
+$('go').onclick = optimize;
+$('upl').onclick = () => $('fileUp').click();
+for(const id of ['fileUp']) $(id).addEventListener('change', e => { const f=e.target.files[0]; e.target.value=''; onReceipt(f); });
+render();
+(async()=>{
+  try{ user = await api('GET','/api/me'); }catch(e){ showAuth(); return; }
+  enterApp();
+})();
+</script>
+</body>
+</html>

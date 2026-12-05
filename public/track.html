@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Track your delivery</title>
+<style>
+  :root{--ink:#1c2230;--muted:#6a7385;--line:#e3e6ec;--bg:#f6f7f9;--accent:#1a73e8;--ok:#1e8e3e}
+  *{box-sizing:border-box}
+  body{margin:0;font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+  main{max-width:460px;margin:0 auto;padding:22px 16px 40px}
+  .brand{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:6px 0 14px;display:flex;gap:8px;align-items:center}
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:20px}
+  h1{font-size:22px;margin:0 0 4px}
+  .status{font-size:26px;font-weight:700;margin:14px 0 4px}
+  .status.done{color:var(--ok)}
+  .eta{font-size:18px;margin:0 0 4px}
+  .sub{color:var(--muted);font-size:14px;margin:0}
+  ol.steps{list-style:none;margin:22px 0 0;padding:0}
+  ol.steps li{display:flex;align-items:center;gap:12px;padding:9px 0;color:var(--muted);position:relative}
+  ol.steps li .dot{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);background:#fff;flex:none;display:grid;place-items:center;font-size:12px;color:#fff}
+  ol.steps li.done .dot{background:var(--accent);border-color:var(--accent)}
+  ol.steps li.now{color:var(--ink);font-weight:600}
+  ol.steps li.now .dot{background:var(--accent);border-color:var(--accent);animation:pulse 1.8s ease-out infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(26,115,232,.55)}70%{box-shadow:0 0 0 11px rgba(26,115,232,0)}100%{box-shadow:0 0 0 0 rgba(26,115,232,0)}}
+  @media (prefers-reduced-motion:reduce){ol.steps li.now .dot{animation:none;box-shadow:0 0 0 4px rgba(26,115,232,.25)}}
+  ol.steps li.done.final .dot{background:var(--ok);border-color:var(--ok)}
+  .upd{color:var(--muted);font-size:12px;margin:14px 0 0;text-align:center}
+  .msg{text-align:center;padding:34px 10px}
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><span>🚚</span><span id="co">Delivery</span></div>
+  <div id="card" class="card" hidden>
+    <h1 id="hi"></h1>
+    <div id="status" class="status"></div>
+    <p id="eta" class="eta"></p>
+    <p id="sub" class="sub"></p>
+    <ol class="steps" id="steps"></ol>
+  </div>
+  <div id="msg" class="card msg" hidden></div>
+  <p class="upd" id="upd"></p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const token = (location.pathname.match(/\/t\/([a-f0-9]{32})/) || [])[1];
+const STEPS = [['preparing','Preparing your order'],['next',"You're next"],['ontheway','On the way to you'],['delivered','Delivered']];
+const fmtTime = iso => new Date(iso).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
+let timer = null;
+
+function showMsg(text){ $('card').hidden = true; $('msg').hidden = false; $('msg').textContent = text; }
+
+function show(d){
+  $('msg').hidden = true; $('card').hidden = false;
+  $('co').textContent = d.company ? d.company : 'Delivery';
+  document.title = (d.company ? d.company + ' · ' : '') + 'Track your delivery';
+  $('hi').textContent = d.firstName ? 'Hi ' + d.firstName + ',' : 'Hi,';
+  const idx = STEPS.findIndex(s => s[0] === d.state);
+  if(d.state === 'cancelled'){
+    $('status').textContent = 'This delivery was cancelled'; $('status').className = 'status';
+    $('eta').textContent = ''; $('sub').textContent = d.company ? 'Please contact ' + d.company + ' if you have questions.' : 'Please contact the store if you have questions.';
+    $('steps').innerHTML = ''; $('upd').textContent = 'Updated ' + new Date().toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
+    return;
+  }
+  const label = {
+    preparing: 'Your order is being prepared',
+    next: "You're next!",
+    ontheway: 'Your driver is on the way',
+    delivered: 'Delivered. Enjoy!',
+    cancelled: 'This delivery was cancelled'
+  }[d.state];
+  $('status').textContent = label; $('status').className = 'status' + (d.state === 'delivered' ? ' done' : '');
+  const eta = $('eta'), sub = $('sub');
+  if(d.state === 'delivered'){
+    eta.textContent = d.deliveredAt ? 'Delivered at ' + fmtTime(d.deliveredAt) : '';
+    sub.textContent = 'Thank you!';
+  } else {
+    const late = d.etaAt && new Date(d.etaTo || d.etaAt).getTime() < Date.now() - 60000;
+    eta.textContent = !d.etaAt ? '' : late ? 'Arriving any minute now' : (d.etaFrom && d.etaTo ? 'Expected between ' + fmtTime(d.etaFrom) + ' and ' + fmtTime(d.etaTo) : 'Estimated arrival about ' + fmtTime(d.etaAt));
+    sub.textContent = d.state === 'preparing' ? (d.ahead === null ? 'Your order is being prepared. The time will appear when your driver is on the way.' : d.ahead + ' deliveries before yours. The time updates as your driver goes.') :
+      d.state === 'next' ? 'One delivery before yours.' : 'This page updates by itself.';
+  }
+  const ol = $('steps'); ol.innerHTML = '';
+  STEPS.forEach((s, i) => {
+    const li = document.createElement('li');
+    li.className = i < idx ? 'done' : i === idx ? (d.state === 'delivered' ? 'done final' : 'now') : '';
+    const dot = document.createElement('span'); dot.className = 'dot'; if(i < idx || (i === idx && d.state === 'delivered')) dot.textContent = '✓';
+    li.append(dot, document.createTextNode(s[1])); ol.append(li);
+  });
+  $('upd').textContent = 'Updated ' + new Date().toLocaleTimeString([], {hour:'numeric', minute:'2-digit', second:'2-digit'});
+}
+
+async function poll(){
+  clearTimeout(timer);
+  try{
+    const r = await fetch('/api/track/' + token, { cache:'no-store' });
+    if(r.status === 410){ showMsg('This tracking link has expired.'); $('upd').textContent = ''; return; }
+    if(r.status === 404){ showMsg("We couldn't find this delivery. Please check the link in your text message."); $('upd').textContent = ''; return; }
+    if(!r.ok) throw new Error('bad');
+    const d = await r.json(); show(d);
+    if(d.state === 'delivered') return;     // nothing more to wait for
+  }catch(e){ $('upd').textContent = 'Connection problem. Trying again...'; }
+  timer = setTimeout(poll, 20000);
+}
+document.addEventListener('visibilitychange', () => { if(!document.hidden && token) poll(); });
+if(!token) showMsg("We couldn't find this delivery. Please check the link in your text message."); else poll();
+</script>
+</body>
+</html>
