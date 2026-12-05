@@ -64,14 +64,25 @@
   .mv button{padding:1px 8px;font-size:12px;line-height:1.2;margin:0}
   .mv button:disabled{opacity:.3}
   a.call.big{font-size:16px;padding:12px}
+  /* Text, Call and Copy number: one column, one under the other */
+  .stack{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+  .stack > *{margin:0 !important;width:100%;display:block;text-align:center;box-sizing:border-box}
+  .copy{font-weight:600;border-radius:7px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer;font-size:13px;padding:5px 9px}
+  .copy.big{font-size:16px;padding:12px}
+  .acts{display:flex;flex-direction:column;gap:5px;flex:none;width:92px}
+  .acts > *{display:block;width:100%;text-align:center;box-sizing:border-box}
   .run a.open{margin-top:8px}
   textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;min-height:70px}
   #scan{margin-top:8px}
   #toast{position:fixed;left:12px;right:12px;bottom:14px;z-index:50;background:#1c2230;color:#fff;border-radius:12px;padding:12px 14px;font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.3)}
   #toast[hidden]{display:none}
-  #msgApps{display:flex;gap:8px}
-  #msgApps button{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;font-size:13px;border:2px solid var(--line);background:#fff;border-radius:10px;cursor:pointer}
+  #msgApps,#callApps{display:flex;gap:8px}
+  #msgApps button,#callApps button{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;font-size:13px;border:2px solid var(--line);background:#fff;border-radius:10px;cursor:pointer}
+  #callApps button.on{border-color:var(--fast);background:#eef4fe;font-weight:600}
   #msgApps button.on{border-color:var(--ok);background:#f0fbf4;font-weight:600}
+  #callApps .mi{font-size:26px;line-height:1;height:32px;display:flex;align-items:center}
+  #callApps .mi b{font-weight:400}
+  #callApps .mi img{width:32px;height:32px;object-fit:contain}
   #msgApps .mi{font-size:26px;line-height:1;height:32px;display:flex;align-items:center}
   #msgApps .mi b{font-weight:400}
   #msgApps .mi img{width:32px;height:32px;object-fit:contain}
@@ -148,6 +159,14 @@
       <button type="button" role="radio" data-app="textnow"><span class="mi"><img src="/icons/textnow.png" alt="" hidden onload="this.hidden=false;this.nextElementSibling.hidden=true" onerror="this.remove()"><b>📲</b></span>TextNow</button>
     </div>
     <p class="hint" id="msgHint"></p>
+
+    <h2>Call customers with</h2>
+    <div id="callApps" class="appPick" role="radiogroup" aria-label="Default calling app">
+      <button type="button" role="radio" data-app="phone"><span class="mi"><b>📞</b></span>Phone</button>
+      <button type="button" role="radio" data-app="whatsapp"><span class="mi"><img src="/icons/whatsapp.png" alt="" hidden onload="this.hidden=false;this.nextElementSibling.hidden=true" onerror="this.remove()"><b>🟢</b></span>WhatsApp</button>
+      <button type="button" role="radio" data-app="textnow"><span class="mi"><img src="/icons/textnow.png" alt="" hidden onload="this.hidden=false;this.nextElementSibling.hidden=true" onerror="this.remove()"><b>📲</b></span>TextNow</button>
+    </div>
+    <p class="hint" id="callHint"></p>
 
     <div class="driver-only">
     <h2>My location</h2>
@@ -310,7 +329,7 @@ const $ = id => document.getElementById(id);
 const MAX_STOPS = 23;
 const COLORS = { fast:'#1a73e8', short:'#e8710a' };
 let map, AdvancedMarkerElement, PinElement, user = null, saveTimer = null;
-let msgApp = 'sms', depot = null, home = null, finishMode = 'auto', company = '', stops = [];
+let msgApp = 'sms', callApp = 'phone', depot = null, home = null, finishMode = 'auto', company = '', stops = [];
 let role = 'driver', managed = false, inbox = null, pollTimer = null;
 let plans = null, active = 'fast', run = null;
 let timing = { dropMinutes:3, startBufferMinutes:5 };   // allowances for realistic arrival times; the admin can change them
@@ -327,12 +346,12 @@ async function api(method, path, body){
 }
 function save(){ clearTimeout(saveTimer); saveTimer = setTimeout(pushState, 400); }
 async function pushState(){
-  try{ await api('PUT','/api/state',{ depot, home, finishMode, msgApp, company, stops, template:$('tpl').value }); }
+  try{ await api('PUT','/api/state',{ depot, home, finishMode, msgApp, callApp, company, stops, template:$('tpl').value }); }
   catch(e){ showErr('Could not save: '+e.message); }
 }
 async function loadState(){
   const s = await api('GET','/api/state');
-  depot = s.depot; home = s.home || null; finishMode = s.finishMode || 'auto'; msgApp = s.msgApp || 'sms'; renderMsgApp(); company = s.company || ''; stops = s.stops;
+  depot = s.depot; home = s.home || null; finishMode = s.finishMode || 'auto'; msgApp = s.msgApp || 'sms'; callApp = s.callApp || 'phone'; renderMsgApp(); renderCallApp(); company = s.company || ''; stops = s.stops;
   $('companyName').value = company;
   role = s.role || 'driver'; managed = !!s.managed;
   $('finishMode').value = finishMode;
@@ -354,6 +373,11 @@ const fmtTime = ms => new Date(ms).toLocaleTimeString([], {hour:'numeric',minute
 const DEFAULT_TPL = 'Hi {name}, your delivery is on its way and should arrive {eta}.';
 // The text app each person picked in Settings: the phone's own Messages, WhatsApp, or TextNow.
 const MSG_APPS = { sms:{label:'Messages', icon:'💬'}, whatsapp:{label:'WhatsApp', icon:'🟢'}, textnow:{label:'TextNow', icon:'📲'} };
+function renderCallApp(){
+  document.querySelectorAll('#callApps button').forEach(b=>{ const on = b.dataset.app===callApp; b.classList.toggle('on',on); b.setAttribute('aria-checked',on); });
+  $('callHint').textContent = callApp==='whatsapp' ? 'Tapping Call opens the customer\'s WhatsApp chat. Tap the call icon at the top of the chat.'
+    : callApp==='textnow' ? 'TextNow cannot start a call from a link, so tapping Call copies the number and opens TextNow. Paste it into the dialer.' : '';
+}
 function renderMsgApp(){
   document.querySelectorAll('#msgApps button').forEach(b=>{ const on = b.dataset.app===msgApp; b.classList.toggle('on',on); b.setAttribute('aria-checked',on); });
   $('msgHint').textContent = msgApp==='whatsapp' ? 'The customer needs WhatsApp on their number.'
@@ -378,15 +402,38 @@ function messageBody(st, etaMs, token, ahead){
   if(url && !tpl.includes('{link}')) tpl += '\n\nTrack your delivery: {link}';
   return tpl.split('{name}').join(first).split('{eta}').join(fmtWindow(etaMs, ahead||0)).split('{link}').join(url).trim();
 }
-function callHref(st){ return 'tel:'+messageNumber(st); }
+// The number the way you would paste it into a dialer: digits only, without a leading 1 for North American numbers.
+function plainNumber(st){
+  const d = messageNumber(st).replace(/\D/g,'');
+  return d.length===11 && d[0]==='1' ? d.slice(1) : d;
+}
+const textnowOpenHref = () => /android/i.test(navigator.userAgent)
+  ? 'intent://open#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=com.enflick.android.TextNow;end'
+  : 'textnow://';
+function copyText(t){
+  try{ if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(t); return true; } }catch(err){}
+  try{ const ta = document.createElement('textarea'); ta.value = t; ta.style.position='fixed'; ta.style.opacity='0'; document.body.append(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; }catch(err){ return false; }
+}
+// Call button: opens the phone's dialer, a WhatsApp chat, or TextNow (after copying the number), as chosen in Settings.
+function wireCall(a, st){
+  const num = messageNumber(st);
+  if(callApp==='whatsapp'){ a.href = `https://wa.me/${num.replace(/\D/g,'')}`; a.target = '_blank'; a.rel = 'noopener'; }
+  else if(callApp==='textnow') a.href = textnowOpenHref();
+  else a.href = 'tel:'+num;
+  a.addEventListener('click',()=>{
+    if(callApp==='textnow'){ copyText(plainNumber(st)); toast(`Number ${plainNumber(st)} copied. In TextNow, open the dialer and paste it. (Tap to close)`); }
+    else if(callApp==='whatsapp') toast('Tap the phone icon at the top of the chat to call. (Tap to close)');
+  });
+}
+function copyButton(st, big){
+  return h('button',{type:'button',class:'copy'+(big?' big':''),onclick:()=>{ const n = plainNumber(st); toast(copyText(n) ? `Number ${n} copied. (Tap to close)` : `Could not copy. The number is ${n}. (Tap to close)`); }}, '📋 Copy number');
+}
 function smsHref(st, etaMs, token, ahead){
   const num = messageNumber(st), body = messageBody(st, etaMs, token, ahead);
   if(msgApp==='whatsapp') return `https://wa.me/${num.replace(/\D/g,'')}?text=${encodeURIComponent(body)}`;
   // TextNow has no link that fills in a message (its iPhone Shortcut only takes a typed number or a saved contact), so the
   // message is copied and the TextNow app is opened: Android by package name, iPhone by the app's own link scheme.
-  if(msgApp==='textnow') return /android/i.test(navigator.userAgent)
-    ? 'intent://open#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=com.enflick.android.TextNow;end'
-    : 'textnow://';
+  if(msgApp==='textnow') return textnowOpenHref();
   return `sms:${num}?&body=${encodeURIComponent(body)}`;
 }
 // Wires a text link: refreshes the arrival time on tap, and for TextNow copies the message first.
@@ -556,21 +603,36 @@ function drawPlan(kind){
 // Driver changes the stop order (before starting): swap with the neighbour, then recompute road path, times and distance.
 let reorderBusy = false;
 async function moveStop(i, dir){
-  const p = plans && plans.fast; const j = i+dir;
-  if(!p || run || reorderBusy || j<0 || j>=p.order.length) return;
+  const p = plans && plans.fast; const j = i+dir, from = run ? run.i : 0;
+  if(!p || reorderBusy || i<from || j<from || j>=p.order.length) return;   // delivered stops stay where they are
   const order = p.order.slice(), list = planList(p).slice();
   [order[i],order[j]] = [order[j],order[i]]; [list[i],list[j]] = [list[j],list[i]];
-  await applyOrder(order, list, true);
+  await applyOrder(order, list, true, i, j);
 }
 async function resetOrder(){
   const p = plans && plans.fast; if(!p || !p.bestOrder || run || reorderBusy) return;
   await applyOrder(p.bestOrder.slice(), p.bestList.slice(), false);
 }
-async function applyOrder(order, list, custom){
+async function applyOrder(order, list, custom, i, j){
   const p = plans.fast; reorderBusy = true; showErr(''); renderResults();
   try{
-    const route = await api('POST','/api/routes/compute',{ depot:ll(depot), stops:list.map(ll), end: p.endKind==='home' ? ll(p.end) : undefined });
-    plans = { fast: { ...p, order, list, custom, ...route } };
+    const end = p.endKind==='home' ? ll(p.end) : undefined;
+    if(!run){
+      const route = await api('POST','/api/routes/compute',{ depot:ll(depot), stops:list.map(ll), end });
+      plans = { fast: { ...p, order, list, custom, ...route } };
+    } else {
+      // Mid-route: plan only what is left, from where the driver is (live position if on, else the last stop done, else the pickup).
+      const from = run.i, rest = list.slice(from);
+      const here = geo.on && geo.pos ? geo.pos : from>0 ? list[from-1] : depot;
+      const route = await api('POST','/api/routes/compute',{ depot:ll(here), stops:rest.map(ll), end });
+      const perm = rest.map((_,k)=>from+k); [perm[i-from],perm[j-from]] = [perm[j-from],perm[i-from]];
+      if(!run.id) await new Promise(res => run.queue.push(res));          // the run is still being saved: wait for its id
+      await api('POST',`/api/runs/${run.id}/reorder`,{ perm, legs: route.legs.map(l=>({seconds:l.duration, meters:l.distance})) });
+      if(run.tokens){ const t = run.tokens.slice(); [t[i],t[j]] = [t[j],t[i]]; run.tokens = t; }
+      const legs = p.legs.slice(0,from).concat(route.legs);
+      plans = { fast: { ...p, order, list, custom, legs, coords:route.coords, duration:route.duration, distance:route.distance } };
+      geoNextStop();                                                         // the next stop may have changed: drop the old live estimate
+    }
   }catch(e){ showErr(e.message); }
   finally{ reorderBusy = false; drawPlan('fast'); }
 }
@@ -707,7 +769,8 @@ function runPanel(){
     const tok = run.tokens && run.tokens[run.i];
     const a = h('a',{class:'sms big'}, `Text ${first}: on my way`);
     wireText(a, st, ()=>stopEta(p, run.i), tok, 0);
-    box.append(a, h('a',{class:'call big',href:callHref(st)}, `📞 Call ${first}`));
+    const ca = h('a',{class:'call big'}, `📞 Call ${first}`); wireCall(ca, st);
+    box.append(h('div',{class:'stack'}, a, ca, copyButton(st, true)));
   } else box.append(h('p',{class:'hint'},'No phone number saved for this stop. Add one in the list above to get a ready-made text and a Call button.'));
   box.append(h('a',{class:'open',href:navLink(st),target:'_blank',rel:'noopener'},'Navigate to this stop ↗'),
     h('button',{onclick:()=>{
@@ -747,17 +810,18 @@ function renderResults(){
       h('div',{class:'badge',style:`background:${i===0?'#1c2230':COLORS[active]}`}, i===0?'⌂':String(i)),
       info,
       h('div',{class:'m'}, `${fmtDur(l.duration)} · ${fmtDist(l.distance)}`));
-    if(stop && !run){
+    if(stop && i >= (run ? run.i : 0)){
       const up = h('button',{type:'button','aria-label':'Move earlier',title:'Do this stop earlier',onclick:()=>moveStop(i,-1)},'▲');
       const dn = h('button',{type:'button','aria-label':'Move later',title:'Do this stop later',onclick:()=>moveStop(i,1)},'▼');
-      if(i===0||reorderBusy) up.disabled = true; if(i===p.order.length-1||reorderBusy) dn.disabled = true;
+      if(i<=(run ? run.i : 0)||reorderBusy) up.disabled = true; if(i===p.order.length-1||reorderBusy) dn.disabled = true;
       li.insertBefore(h('div',{class:'mv'},up,dn), li.firstChild);
     }
     if(stop && stop.phone && eta!==null){
       const tok = run && run.kind===active && run.tokens ? run.tokens[i] : null;
       const a = h('a',{class:'sms'},'Text');
       wireText(a, stop, ()=>stopEta(p, i), tok, i-(run?run.i:0));
-      li.append(a, h('a',{class:'call',href:callHref(stop)},'Call'));
+      const ca = h('a',{class:'call'},'Call'); wireCall(ca, stop);
+      li.append(h('div',{class:'acts'}, a, ca, copyButton(stop,false)));
     }
     ul.append(li);
   });
@@ -851,6 +915,7 @@ $('histBtn').onclick = () => { location.href = '/history.html'; };
 $('dashBtn').onclick = () => { location.href = '/dashboard.html'; };
 $('helpBtn').onclick = () => { location.href = '/help.html'; };
 $('geoOn').checked = geo.on; $('geoOn').onchange = e => setGeo(e.target.checked);
+document.querySelectorAll('#callApps button').forEach(b=>b.onclick=()=>{ callApp=b.dataset.app; renderCallApp(); save(); if(plans) render(); });
 document.querySelectorAll('#msgApps button').forEach(b=>b.onclick=()=>{ msgApp=b.dataset.app; renderMsgApp(); save(); if(plans) render(); });
 $('finishMode').onchange = () => { finishMode = $('finishMode').value; if(!run) plans=null; save(); render(); };   // a route in progress keeps its plan
 // A brand-new account (no pickup location yet) is taken straight to Settings and can't leave until one is set.

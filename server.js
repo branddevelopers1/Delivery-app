@@ -175,6 +175,7 @@ async function initSchema() {
   await addColumnIfMissing('user_state', 'home_json', 'TEXT NULL');
   await addColumnIfMissing('user_state', 'company', 'VARCHAR(100) NULL');
   await addColumnIfMissing('user_state', 'msg_app', "VARCHAR(10) NOT NULL DEFAULT 'sms'");
+  await addColumnIfMissing('user_state', 'call_app', "VARCHAR(10) NOT NULL DEFAULT 'phone'");
   await addColumnIfMissing('user_state', 'finish_mode', "VARCHAR(8) NOT NULL DEFAULT 'auto'");
 }
 
@@ -368,7 +369,7 @@ app.get('/api/config', auth, wrap(async (req, res) => res.json({ googleBrowserKe
 
 // ----- saved working state (depot, stops, text template) -----
 app.get('/api/state', auth, wrap(async (req, res) => {
-  const [st] = await pool.query('SELECT depot_json, home_json, finish_mode, msg_app, company, template FROM user_state WHERE user_id = ?', [req.user.id]);
+  const [st] = await pool.query('SELECT depot_json, home_json, finish_mode, msg_app, call_app, company, template FROM user_state WHERE user_id = ?', [req.user.id]);
   const [stops] = await pool.query(
     'SELECT name, address, lat, lng, customer, phone, delivery_id AS deliveryId FROM stops WHERE user_id = ? ORDER BY position', [req.user.id]);
   const parse = j => { try { return j ? JSON.parse(j) : null; } catch { return null; } };
@@ -381,10 +382,12 @@ app.get('/api/state', auth, wrap(async (req, res) => {
   const home = parse(st[0] && st[0].home_json);
   const finishMode = st[0] && ['auto', 'store', 'home'].includes(st[0].finish_mode) ? st[0].finish_mode : 'auto';
   const msgApp = st[0] && MSG_APPS.includes(st[0].msg_app) ? st[0].msg_app : 'sms';
-  res.json({ depot, home, finishMode, msgApp, company, role: req.user.role, managed: !!req.user.companyId, dispatchOnly, stops: dispatchOnly ? stops.filter(s => s.deliveryId) : stops, template: (st[0] && st[0].template) || '' });
+  const callApp = st[0] && CALL_APPS.includes(st[0].call_app) ? st[0].call_app : 'phone';
+  res.json({ depot, home, finishMode, msgApp, callApp, company, role: req.user.role, managed: !!req.user.companyId, dispatchOnly, stops: dispatchOnly ? stops.filter(s => s.deliveryId) : stops, template: (st[0] && st[0].template) || '' });
 }));
 
 const MSG_APPS = ['sms', 'whatsapp', 'textnow'];
+const CALL_APPS = ['phone', 'whatsapp', 'textnow'];
 app.put('/api/state', auth, wrap(async (req, res) => {
   const body = req.body || {};
   const depot = body.depot === null || body.depot === undefined ? null : cleanStop(body.depot);
@@ -393,6 +396,7 @@ app.put('/api/state', auth, wrap(async (req, res) => {
   if (body.home && !home) return res.status(400).json({ error: 'Invalid home address.' });
   const finishMode = ['auto', 'store', 'home'].includes(body.finishMode) ? body.finishMode : 'auto';
   const msgApp = MSG_APPS.includes(body.msgApp) ? body.msgApp : 'sms';
+  const callApp = CALL_APPS.includes(body.callApp) ? body.callApp : 'phone';
   const company = str(body.company, 100).trim();
   if (!Array.isArray(body.stops) || body.stops.length > MAX_STOPS) return res.status(400).json({ error: `At most ${MAX_STOPS} stops.` });
   let stops = body.stops.map(cleanStop);
@@ -421,15 +425,15 @@ app.put('/api/state', auth, wrap(async (req, res) => {
         await conn.query('UPDATE companies SET name = ?, depot_json = ? WHERE id = ?', [company, depot ? JSON.stringify(depot) : null, req.user.companyId]);
       }
       await conn.query(
-        `INSERT INTO user_state (user_id, home_json, finish_mode, msg_app, template) VALUES (?,?,?,?,?)
-         ON DUPLICATE KEY UPDATE home_json = VALUES(home_json), finish_mode = VALUES(finish_mode), msg_app = VALUES(msg_app), template = VALUES(template)`,
-        [req.user.id, home ? JSON.stringify(home) : null, finishMode, msgApp, template]);
+        `INSERT INTO user_state (user_id, home_json, finish_mode, msg_app, call_app, template) VALUES (?,?,?,?,?,?)
+         ON DUPLICATE KEY UPDATE home_json = VALUES(home_json), finish_mode = VALUES(finish_mode), msg_app = VALUES(msg_app), call_app = VALUES(call_app), template = VALUES(template)`,
+        [req.user.id, home ? JSON.stringify(home) : null, finishMode, msgApp, callApp, template]);
     } else {
       await conn.query(
-        `INSERT INTO user_state (user_id, depot_json, home_json, finish_mode, msg_app, company, template) VALUES (?,?,?,?,?,?,?)
+        `INSERT INTO user_state (user_id, depot_json, home_json, finish_mode, msg_app, call_app, company, template) VALUES (?,?,?,?,?,?,?,?)
          ON DUPLICATE KEY UPDATE depot_json = VALUES(depot_json), home_json = VALUES(home_json),
-           finish_mode = VALUES(finish_mode), msg_app = VALUES(msg_app), company = VALUES(company), template = VALUES(template)`,
-        [req.user.id, depot ? JSON.stringify(depot) : null, home ? JSON.stringify(home) : null, finishMode, msgApp, company || null, template]);
+           finish_mode = VALUES(finish_mode), msg_app = VALUES(msg_app), call_app = VALUES(call_app), company = VALUES(company), template = VALUES(template)`,
+        [req.user.id, depot ? JSON.stringify(depot) : null, home ? JSON.stringify(home) : null, finishMode, msgApp, callApp, company || null, template]);
     }
     await conn.query('DELETE FROM stops WHERE user_id = ?', [req.user.id]);
     if (stops.length) {
@@ -515,6 +519,42 @@ app.post('/api/runs/:id/eta', auth, wrap(async (req, res) => {
   const [own] = await pool.query('SELECT id FROM runs WHERE id = ? AND user_id = ? AND completed_at IS NULL', [id, req.user.id]);
   if (!own.length) return res.status(404).json({ error: 'Not found.' });
   await reEstimate(id, Math.max(1, Math.round(secs)), -1);
+  res.json({ ok: true });
+}));
+
+// The driver changes the order of the stops still to do, after the route has started. `perm` lists, for each place from the
+// first remaining stop onward, which stop (by its current position) goes there. `legs` are the new drives into each of those stops,
+// then the drive home/back. Tracking links, customers and delivery links travel with their stop.
+app.post('/api/runs/:id/reorder', auth, wrap(async (req, res) => {
+  const id = Number(req.params.id), b = req.body || {};
+  if (!Number.isInteger(id) || !Array.isArray(b.perm) || !b.perm.length || b.perm.length > MAX_STOPS || !b.perm.every(n => Number.isInteger(n) && n >= 0 && n < 1000)) return res.status(400).json({ error: 'Bad request.' });
+  const [own] = await pool.query('SELECT id FROM runs WHERE id = ? AND user_id = ? AND completed_at IS NULL', [id, req.user.id]);
+  if (!own.length) return res.status(404).json({ error: 'Not found.' });
+  const perm = b.perm, first = Math.min(...perm);
+  if (new Set(perm).size !== perm.length || Math.max(...perm) !== first + perm.length - 1) return res.status(400).json({ error: 'Bad order.' });
+  const legs = Array.isArray(b.legs) ? b.legs : [];
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [rows] = await conn.query('SELECT seq, delivered_at FROM run_stops WHERE run_id = ? AND seq >= ? ORDER BY seq FOR UPDATE', [id, first]);
+    if (rows.length !== perm.length || rows.some(r => r.delivered_at)) { await conn.rollback(); return res.status(409).json({ error: 'Some of these stops are already delivered. Refresh and try again.' }); }
+    await conn.query('UPDATE run_stops SET seq = seq + 100000 WHERE run_id = ? AND seq >= ?', [id, first]);
+    for (let k = 0; k < perm.length; k++) {
+      const leg = legs[k] || {};
+      await conn.query('UPDATE run_stops SET seq = ?, leg_seconds = ?, leg_meters = ? WHERE run_id = ? AND seq = ?',
+        [first + k, intOrNull(leg.seconds, 10 ** 7), intOrNull(leg.meters, 10 ** 8), id, perm[k] + 100000]);
+    }
+    const back = legs[perm.length];
+    if (back) await conn.query('UPDATE runs SET return_seconds = ?, return_meters = ? WHERE id = ?', [intOrNull(back.seconds, 10 ** 7), intOrNull(back.meters, 10 ** 8), id]);
+    await conn.query(`UPDATE runs r SET
+        total_seconds = COALESCE((SELECT SUM(leg_seconds) FROM run_stops WHERE run_id = r.id), 0) + COALESCE(r.return_seconds, 0),
+        total_meters = COALESCE((SELECT SUM(leg_meters) FROM run_stops WHERE run_id = r.id), 0) + COALESCE(r.return_meters, 0)
+      WHERE r.id = ?`, [id]);
+    await conn.commit();
+  } catch (e) { await conn.rollback(); throw e; }
+  finally { conn.release(); }
+  const live = Number(b.firstSeconds);
+  await reEstimate(id, Number.isFinite(live) && live > 0 && live < 6 * 3600 ? Math.round(live) : 0, first - 1);
   res.json({ ok: true });
 }));
 
