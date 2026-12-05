@@ -67,8 +67,8 @@
   <div class="card">
     <div class="form">
       <div class="full"><div id="addrHost"></div><div class="picked" id="picked"></div></div>
-      <div class="full row"><button id="upl" type="button" disabled>🖼 Upload receipt</button><span class="muted">Reads the address, name and phone from a photo. You confirm before it is filled in.</span></div>
-      <input id="fileUp" type="file" accept="image/*" hidden>
+      <div class="full row"><button id="upl" type="button" disabled>🖼 Upload receipts</button><span class="muted">Reads the address, name and phone from photos. Select several receipts at once to add them all together.</span></div>
+      <input id="fileUp" type="file" accept="image/*" multiple hidden>
       <div id="scan" class="full"></div>
       <input id="cust" type="text" placeholder="Customer name" maxlength="120">
       <input id="phone" type="tel" placeholder="Phone" maxlength="40">
@@ -202,7 +202,7 @@ function fillFromReceipt(place, contact){
   $('scan').innerHTML = '';
 }
 $('upl').onclick = () => $('fileUp').click();
-$('fileUp').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if(scanner) scanner.read(f); });
+$('fileUp').addEventListener('change', e => { const fs = [...e.target.files]; e.target.value = ''; if(scanner) scanner.readMany(fs); });
 $('logout').onclick = async () => { try{ await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin'}); }catch(e){} location.replace('/'); };
 
 // ---------- address search (Google Places) ----------
@@ -237,6 +237,12 @@ async function initMaps(){
       box: $('scan'), h,
       getCenter: () => (ov && ov.company.depot) || { lat:43.65, lng:-79.38 },
       onAdd: fillFromReceipt,
+      // several receipts at once: each becomes a delivery, assigned the way the "Assign to" box below says
+      onAddBatch: async items => {
+        const assignTo = $('assign').value ? Number($('assign').value) : null;
+        for(const it of items) await api('POST','/api/dispatch/deliveries',{ ...it.place, customer: it.name, phone: it.phone, assignTo });
+        await refresh();
+      },
     });
     $('upl').disabled = false;
   }catch(e){ $('keyErr').textContent = 'Setup failed: ' + e.message; }

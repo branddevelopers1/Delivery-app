@@ -171,27 +171,120 @@ function extractContact(text){
       box.append(wrap);
       if (cands.length) rows.slice(0, 3).forEach(function (r) { r.look(); });
     }
+    // Photo -> text (two passes at most). `status` is an element that shows progress.
+    async function recognize(file, status) {
+      var T = await loadTesseract();
+      var img = await shrink(file), text = '', pass = 0;
+      var tries = [['clean', 'Reading receipt…'], ['flat', 'Trying again with the photo evened out…']];
+      for (; pass < tries.length; pass++) {
+        status.textContent = tries[pass][1];
+        var out = await T.recognize(safeEnhance(img, tries[pass][0]), 'eng', { logger: function (m) {
+          if (m.status === 'recognizing text') status.textContent = tries[pass][1].replace('…', '') + ' ' + Math.round(m.progress * 100) + '%';
+        } });
+        // keep the pass that found an address; otherwise keep whichever read more text
+        if (extractAddresses(out.data.text).length) { text = out.data.text; break; }
+        if (out.data.text.length > text.length) text = out.data.text;
+      }
+      return text;
+    }
     async function read(file) {
       if (!file) return;
       box.innerHTML = '';
       var status = h('p', { class: 'hint' }, 'Reading receipt…'); box.append(status);
-      try {
-        var T = await loadTesseract();
-        var img = await shrink(file), text = '', pass = 0;
-        var tries = [['clean', 'Reading receipt…'], ['flat', 'Trying again with the photo evened out…']];
-        for (; pass < tries.length; pass++) {
-          status.textContent = tries[pass][1];
-          var out = await T.recognize(safeEnhance(img, tries[pass][0]), 'eng', { logger: function (m) {
-            if (m.status === 'recognizing text') status.textContent = tries[pass][1].replace('…', '') + ' ' + Math.round(m.progress * 100) + '%';
-          } });
-          // keep the pass that found an address; otherwise keep whichever read more text
-          if (extractAddresses(out.data.text).length) { text = out.data.text; break; }
-          if (out.data.text.length > text.length) text = out.data.text;
-        }
-        showCandidates(text);
-      } catch (e) { box.innerHTML = ''; box.append(h('div', { class: 'err' }, e.message)); }
+      try { showCandidates(await recognize(file, status)); }
+      catch (e) { box.innerHTML = ''; box.append(h('div', { class: 'err' }, e.message)); }
     }
-    return { read: read };
+
+    // ---- Several receipts at once: each photo is read in turn, its first address that Google can find is picked, and one button adds them all.
+    function injectBatchCss() {
+      if (document.getElementById('batchCss')) return;
+      var st = document.createElement('style'); st.id = 'batchCss';
+      st.textContent = '.batch{border:1px dashed #e3e6ec;border-radius:10px;padding:10px;background:#fafbfc}' +
+        '.batch .bi{background:#fff;border:1px solid #e3e6ec;border-radius:10px;padding:8px;margin-top:8px}' +
+        '.batch .bi.good{border-left:4px solid #1e8e3e}.batch .bi.warn{border-left:4px solid #e8a317}.batch .bi.wait{border-left:4px solid #9aa3b5}' +
+        '.batch .bi .top{display:flex;gap:8px;align-items:center}.batch .bi .top b{flex:1;min-width:0;font-size:13px;word-break:break-word}' +
+        '.batch .bi .mini{display:flex;gap:6px;margin-top:6px}.batch .bi .mini input,.batch .bi input[type=text]{flex:1;min-width:0}' +
+        '.batch .bi .st{font-size:12px;color:#6a7385;margin-top:4px}.batch .bi .alt{display:block;margin-top:4px;font-size:12px}' +
+        '.batch .tools{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}';
+      document.head.appendChild(st);
+    }
+    async function readMany(files) {
+      files = Array.prototype.slice.call(files || []);
+      if (!files.length) return;
+      if (files.length === 1) return read(files[0]);
+      injectBatchCss(); box.innerHTML = '';
+      var wrap = h('div', { class: 'batch' }), head = h('p', { class: 'hint', style: 'margin:0' }, ''), list = h('div', {}), tools = h('div', { class: 'tools' });
+      var addBtn = h('button', { class: 'primary', disabled: '' }, 'Add'), closeBtn = h('button', { onclick: function () { box.innerHTML = ''; } }, 'Close');
+      tools.append(addBtn, closeBtn); wrap.append(head, list, tools); box.append(wrap);
+      var items = [], working = true, adding = false;
+
+      function summary() {
+        var ready = items.filter(function (i) { return i.place; }).length, need = items.filter(function (i) { return !i.place && i.done; }).length;
+        head.textContent = (working ? 'Reading ' + Math.min(items.filter(function (i) { return i.done; }).length + 1, files.length) + ' of ' + files.length + '… ' : '') +
+          ready + ' ready' + (need ? ', ' + need + ' need an address' : '') + '. Check each one, then add them all.';
+        addBtn.textContent = 'Add ' + ready + ' ' + (ready === 1 ? 'delivery' : 'deliveries');
+        addBtn.disabled = adding || !ready;
+      }
+      async function find(it) {            // look up the address in the box; first match wins, the rest are offered as alternatives
+        it.st.textContent = 'Searching…';
+        try {
+          var places = await geocode(it.addr.value);
+          it.place = places[0] || null; it.alts.innerHTML = '';
+          if (!places.length) it.st.textContent = 'No match. Edit the address and tap Find.';
+          else { it.st.textContent = '✓ ' + places[0].address; places.slice(1).forEach(function (p) { it.alts.append(h('button', { class: 'opt alt', onclick: function () { it.place = p; it.st.textContent = '✓ ' + p.address; it.alts.innerHTML = ''; summary(); } }, 'Use instead: ' + p.address)); }); }
+        } catch (e) { it.place = null; it.st.textContent = e.message; }
+        it.row.className = 'bi ' + (it.place ? 'good' : 'warn'); summary();
+      }
+      function makeItem(file) {
+        var it = { file: file, place: null, done: false };
+        it.addr = h('input', { type: 'text', placeholder: 'Delivery address' });
+        it.name = h('input', { type: 'text', placeholder: 'Customer name' }); it.phone = h('input', { type: 'tel', placeholder: 'Phone' });
+        it.st = h('div', { class: 'st' }, 'Waiting…'); it.alts = h('div', {});
+        var findBtn = h('button', { type: 'button', onclick: function () { find(it); } }, 'Find');
+        var rm = h('button', { type: 'button', title: 'Remove this receipt', 'aria-label': 'Remove this receipt', onclick: function () { it.removed = true; it.row.remove(); items.splice(items.indexOf(it), 1); summary(); } }, '✕');
+        it.row = h('div', { class: 'bi wait' }, h('div', { class: 'top' }, h('b', {}, file.name || 'Receipt'), rm),
+          h('div', { class: 'mini' }, it.addr, findBtn), h('div', { class: 'mini' }, it.name, it.phone), it.st, it.alts);
+        list.append(it.row); items.push(it); return it;
+      }
+      files.forEach(makeItem); summary();
+      addBtn.onclick = async function () {
+        var ready = items.filter(function (i) { return i.place; });
+        if (!ready.length) return;
+        adding = true; summary();
+        var cap = opts.remaining ? opts.remaining() : Infinity, todo = ready.slice(0, Math.max(0, cap)), done = [];
+        try {
+          var batch = todo.map(function (i) { return { place: i.place, name: i.name.value.trim(), phone: i.phone.value.trim() }; });
+          if (opts.onAddBatch) await opts.onAddBatch(batch); else batch.forEach(function (b) { opts.onAdd(b.place, { name: b.name, phone: b.phone }); });
+          done = todo;
+        } catch (e) { head.textContent = e.message; adding = false; summary(); return; }
+        done.forEach(function (i) { i.row.remove(); items.splice(items.indexOf(i), 1); });
+        adding = false; summary();
+        if (ready.length > done.length) head.textContent = 'Added ' + done.length + '. The limit was reached, so ' + (ready.length - done.length) + ' were not added.';
+        else if (!items.length) { box.innerHTML = ''; box.append(h('p', { class: 'hint' }, 'Added ' + done.length + (done.length === 1 ? ' delivery.' : ' deliveries.'))); }
+        else head.textContent = 'Added ' + done.length + '. Fix the others below, or close.';
+      };
+      // read them one after another (running several readers at once would be slow and use a lot of memory)
+      for (var k = 0; k < files.length; k++) {
+        var it = items.filter(function (x) { return x.file === files[k]; })[0];
+        if (!it || it.removed) continue;
+        it.row.className = 'bi wait';
+        try {
+          var text = await recognize(files[k], it.st), cands = extractAddresses(text), ct = extractContact(text);
+          it.name.value = ct.name || ''; it.phone.value = ct.phone || '';
+          it.done = true;
+          for (var c = 0; c < cands.length && !it.place; c++) { it.addr.value = cands[c]; await find(it); }
+          if (!it.place) {
+            it.addr.value = cands[0] || '';
+            it.st.textContent = (text || '').replace(/\s/g, '').length < 25 ? 'Could not read this photo. Retake it flat and in good light, or type the address and tap Find.'
+              : cands.length ? 'Address not found on the map. Edit it and tap Find.' : 'No street address found. Type it and tap Find.';
+            it.row.className = 'bi warn';
+          }
+        } catch (e) { it.done = true; it.st.textContent = e.message; it.row.className = 'bi warn'; }
+        summary();
+      }
+      working = false; summary();
+    }
+    return { read: read, readMany: readMany };
   }
 
   var api = { extractAddresses: extractAddresses, extractContact: extractContact, create: create };

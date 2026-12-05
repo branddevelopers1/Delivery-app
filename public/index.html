@@ -182,9 +182,9 @@
     <h2>Deliveries</h2>
     <div id="stopAC" class="adder"></div>
     <div class="row adder" style="margin-top:8px">
-      <button id="upl" disabled>🖼 Upload receipt</button>
+      <button id="upl" disabled>🖼 Upload receipts</button>
     </div>
-    <input id="fileUp" type="file" accept="image/*" hidden>
+    <input id="fileUp" type="file" accept="image/*" multiple hidden>
     <div id="scan" class="adder"></div>
     <ol id="stops"></ol>
     <p class="hint" id="count">Add up to 23 stops.</p>
@@ -808,8 +808,9 @@ const scanner = ReceiptScan.create({
   box: $('scan'), h,
   getCenter: () => depot || { lat:map.getCenter().lat(), lng:map.getCenter().lng() },
   onAdd: (p, c) => addStop({ ...p, customer:c.name, phone:c.phone }),
+  remaining: () => MAX_STOPS - stops.length,
 });
-const onReceipt = file => scanner.read(file);
+const onReceipt = files => scanner.readMany(files);
 
 // ---------- Sign-in ----------
 let authMode = 'login';
@@ -965,7 +966,7 @@ async function enterApp(){
 $('tpl').addEventListener('change', save);
 $('go').onclick = optimize;
 $('upl').onclick = () => $('fileUp').click();
-for(const id of ['fileUp']) $(id).addEventListener('change', e => { const f=e.target.files[0]; e.target.value=''; onReceipt(f); });
+for(const id of ['fileUp']) $(id).addEventListener('change', e => { const fs=[...e.target.files]; e.target.value=''; onReceipt(fs); });
 render();
 (async()=>{
   try{ user = await api('GET','/api/me'); }catch(e){ showAuth(); return; }
